@@ -286,11 +286,26 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .resumen-pagos .estado-pago-neutro{font-size:.82rem;color:var(--muted)}
 #vistaFotoBienvenida{display:block;border-radius:50%;object-fit:cover;margin-top:.7rem}
 #dialogoBienvenida{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
-.barra-descanso{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .85rem;margin:.75rem 0 1rem;padding:.65rem .75rem;border-radius:.7rem;background:var(--surface)}
+.zbar .volver-rutina{min-height:44px}
+.vista-rutina h2{margin-bottom:1.15rem}
+.barra-descanso{display:block;margin:.75rem 0 1rem;padding:.65rem .75rem;border-radius:.85rem;background:var(--surface)}
 .barra-descanso .btn{margin:0}
-.reloj-descanso{font-weight:800;font-variant-numeric:tabular-nums;font-size:1.45rem;min-width:3ch}
-.estado-descanso{font-weight:700;color:#8f1722}
+.acciones-descanso,.acciones-reloj{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem}
+.marco-reloj{display:grid;place-items:center;margin-top:.7rem;overflow:hidden;padding:.6rem 1rem;border:4px solid #293037;border-radius:.65rem;background:linear-gradient(180deg,#121416,#090a0b);box-shadow:inset 0 0 18px #000}
+.reloj-descanso{color:#ff5360;font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:clamp(3.2rem,14vw,6.65rem);line-height:1.06;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.08em;text-shadow:0 0 .24em #fb273c65}
+.estado-descanso{display:block;margin-top:.5rem;font-weight:700;color:#8f1722}
 .estado-descanso:empty{display:none}
+#uniformesAtleta{scroll-margin-top:4.5rem}
+.catalogo-uniformes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-top:1rem}
+.prenda-uniforme{min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:.85rem;background:#fff;overflow:hidden}
+.prenda-uniforme img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#f1f1f3}
+.info-uniforme{display:flex;flex:1;flex-direction:column;padding:.85rem;gap:.45rem}
+.info-uniforme h4{margin:0;font-size:1.03rem;line-height:1.2}
+.info-uniforme p{margin:0;font-size:.875rem;line-height:1.45;color:var(--muted)}
+.precio-uniforme{font-size:1.22rem;font-weight:800}
+.info-uniforme a{margin-top:auto;align-self:start}
+@media(max-width:680px){.catalogo-uniformes{grid-template-columns:1fr}}
+.acceso-uniforme{background:transparent;color:#fff;border-color:#fff;margin:.35rem 0 .35rem .35rem}
 @media(max-width:600px){.resumen-pagos{grid-template-columns:1fr}}
 </style>
 </head>
@@ -438,54 +453,106 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   </div>
 </dialog>
 <div id="zona" class="zona" hidden role="dialog" aria-modal="true" aria-label="Zona de atletas">
-  <div class="zbar"><img id="zlogo" alt="López Fit" width="148" height="34"><button class="btn ghost sm" id="salir" type="button">Cerrar sesión</button></div>
+  <div class="zbar">
+    <img id="zlogo" alt="López Fit" width="148" height="34">
+    <button class="btn ghost sm volver-rutina" id="volverRutina" type="button" hidden>Volver al panel</button>
+    <button class="btn ghost sm" id="salir" type="button">Cerrar sesión</button>
+  </div>
   <div class="zwrap">
-    <section class="aviso-pago" id="avisoPagoAtleta" aria-labelledby="tituloAvisoPago" hidden>
-      <h3 id="tituloAvisoPago">PAGO PENDIENTE</h3>
-      <p id="fechaAvisoPago"></p>
-      <p id="detalleAvisoPago"></p>
-    </section>
-    <section class="zhero">
-      <p class="zk">Zona de atletas</p>
-      <div class="controles-foto">
-        <div class="marco-foto">
-          <span id="inicialesPerfil" aria-hidden="true"></span>
-          <img id="fotoPerfil" alt="Tu foto de perfil" width="72" height="72" hidden>
+    <div id="panelAtleta">
+      <section class="aviso-pago" id="avisoPagoAtleta" aria-labelledby="tituloAvisoPago" hidden>
+        <h3 id="tituloAvisoPago">PAGO PENDIENTE</h3>
+        <p id="fechaAvisoPago"></p>
+        <p id="detalleAvisoPago"></p>
+      </section>
+      <section class="zhero">
+        <p class="zk">Zona de atletas</p>
+        <div class="controles-foto">
+          <div class="marco-foto">
+            <span id="inicialesPerfil" aria-hidden="true"></span>
+            <img id="fotoPerfil" alt="Tu foto de perfil" width="72" height="72" hidden>
+          </div>
+          <div class="acciones-foto">
+            <input type="file" id="archivoFoto" accept="image/*" aria-label="Elegir foto de perfil" hidden>
+            <button class="btn light accion-editor" type="button" id="elegirFoto">Añadir foto de perfil</button>
+            <button class="btn accion-editor quitar-foto" type="button" id="quitarFoto" hidden>Quitar foto</button>
+            <p id="estadoFoto" role="status"></p>
+          </div>
         </div>
-        <div class="acciones-foto">
-          <input type="file" id="archivoFoto" accept="image/*" aria-label="Elegir foto de perfil" hidden>
-          <button class="btn light accion-editor" type="button" id="elegirFoto">Añadir foto de perfil</button>
-          <button class="btn accion-editor quitar-foto" type="button" id="quitarFoto" hidden>Quitar foto</button>
-          <p id="estadoFoto" role="status"></p>
+        <h2 id="zhola" tabindex="-1"></h2>
+        <div class="zchips"><span id="zobj"></span><span id="zdias"></span></div>
+        <button class="btn light" id="verRutina" type="button">Ver rutina</button>
+        <button class="btn acceso-uniforme" id="verUniformes" type="button">Comprar uniforme</button>
+        <p id="errorEntrenamiento" role="alert"></p>
+      </section>
+      <section class="ficha tarjeta-horario" aria-labelledby="tituloHorarioAtleta">
+        <h3 id="tituloHorarioAtleta">Mi horario de entrenamiento</h3>
+        <p class="horario-zona">Horario semanal · Hora de Madrid</p>
+        <p id="sinHorarioAtleta">Tu entrenador todavía no ha asignado un horario.</p>
+        <ul class="horario-lista" id="horarioAtleta"></ul>
+      </section>
+      <section class="ficha tarjeta-horario" aria-labelledby="tituloNotificaciones">
+        <h3 id="tituloNotificaciones">Notificaciones</h3>
+        <p class="horario-zona" id="estadoNotificaciones" role="status"></p>
+        <button class="btn ghost accion-editor" type="button" id="activarNotificaciones" hidden>Activar notificaciones</button>
+      </section>
+      <section class="ficha tarjeta-horario" aria-labelledby="tituloMisPagos">
+        <h3 id="tituloMisPagos">Mis pagos</h3>
+        <p id="miPlanPago"></p>
+        <details class="mis-registros">
+          <summary>Ver historial de pagos</summary>
+          <p id="sinPagosAtleta">Todavía no hay pagos registrados.</p>
+          <ul id="historialPagosAtleta" class="lista-registros historial-pagos"></ul>
+        </details>
+      </section>
+      <section class="ficha tarjeta-horario" id="uniformesAtleta" aria-labelledby="tituloUniformes">
+        <h3 id="tituloUniformes" tabindex="-1">Comprar uniforme</h3>
+        <div class="catalogo-uniformes">
+          <article class="prenda-uniforme">
+            <img src="./uniformes/tirantes.webp" alt="Vista delantera y trasera de la camiseta roja de tirantes" loading="lazy" decoding="async">
+            <div class="info-uniforme">
+              <h4>Camiseta de tirantes</h4>
+              <p>Roja, con el logo pequeño en el pecho y grande en la espalda.</p>
+              <strong class="precio-uniforme">10,00 €</strong>
+              <a class="btn ghost accion-editor" href="https://wa.me/34613297015?text=Hola%2C%20quiero%20pedir%20esta%20prenda%20de%20L%C3%B3pez%20Fit%3A%20Camiseta%20de%20tirantes%20%2810%2C00%20%E2%82%AC%29.%20%C2%BFQu%C3%A9%20tallas%20hay%20disponibles%3F" target="_blank" rel="noopener noreferrer" aria-label="Pedir camiseta de tirantes por WhatsApp">Pedir por WhatsApp</a>
+            </div>
+          </article>
+          <article class="prenda-uniforme">
+            <img src="./uniformes/manga-corta.webp" alt="Vista delantera y trasera de la camiseta roja de manga corta" loading="lazy" decoding="async">
+            <div class="info-uniforme">
+              <h4>Camiseta de manga corta</h4>
+              <p>Camiseta deportiva roja con el logo de López Fit delante y detrás.</p>
+              <strong class="precio-uniforme">11,00 €</strong>
+              <a class="btn ghost accion-editor" href="https://wa.me/34613297015?text=Hola%2C%20quiero%20pedir%20esta%20prenda%20de%20L%C3%B3pez%20Fit%3A%20Camiseta%20de%20manga%20corta%20%2811%2C00%20%E2%82%AC%29.%20%C2%BFQu%C3%A9%20tallas%20hay%20disponibles%3F" target="_blank" rel="noopener noreferrer" aria-label="Pedir camiseta de manga corta por WhatsApp">Pedir por WhatsApp</a>
+            </div>
+          </article>
+          <article class="prenda-uniforme">
+            <img src="./uniformes/sudadera.webp" alt="Vista delantera y trasera de la sudadera roja de cuello redondo" loading="lazy" decoding="async">
+            <div class="info-uniforme">
+              <h4>Sudadera de cuello redondo</h4>
+              <p>Sudadera roja de manga larga, con el logo pequeño en el pecho y grande en la espalda.</p>
+              <strong class="precio-uniforme">16,00 €</strong>
+              <a class="btn ghost accion-editor" href="https://wa.me/34613297015?text=Hola%2C%20quiero%20pedir%20esta%20prenda%20de%20L%C3%B3pez%20Fit%3A%20Sudadera%20de%20cuello%20redondo%20%2816%2C00%20%E2%82%AC%29.%20%C2%BFQu%C3%A9%20tallas%20hay%20disponibles%3F" target="_blank" rel="noopener noreferrer" aria-label="Pedir sudadera de cuello redondo por WhatsApp">Pedir por WhatsApp</a>
+            </div>
+          </article>
         </div>
-      </div>
-      <h2 id="zhola" tabindex="-1"></h2>
-      <div class="zchips"><span id="zobj"></span><span id="zdias"></span></div>
-      <button class="btn light" id="verRutina" type="button">Ver rutina</button>
-      <p id="errorEntrenamiento" role="alert"></p>
-    </section>
-    <section class="ficha tarjeta-horario" aria-labelledby="tituloHorarioAtleta">
-      <h3 id="tituloHorarioAtleta">Mi horario de entrenamiento</h3>
-      <p class="horario-zona">Horario semanal · Hora de Madrid</p>
-      <p id="sinHorarioAtleta">Tu entrenador todavía no ha asignado un horario.</p>
-      <ul class="horario-lista" id="horarioAtleta"></ul>
-    </section>
-    <section class="ficha tarjeta-horario" aria-labelledby="tituloMisPagos">
-      <h3 id="tituloMisPagos">Mis pagos</h3>
-      <p id="miPlanPago"></p>
-      <details class="mis-registros">
-        <summary>Ver historial de pagos</summary>
-        <p id="sinPagosAtleta">Todavía no hay pagos registrados.</p>
-        <ul id="historialPagosAtleta" class="lista-registros historial-pagos"></ul>
-      </details>
-    </section>
-    <section id="zrutina" class="rise" hidden>
+      </section>
+    </div>
+    <section id="zrutina" class="rise vista-rutina" aria-labelledby="tituloVistaRutina" hidden>
+      <h2 id="tituloVistaRutina" tabindex="-1">Mi rutina</h2>
       <div class="tabs" id="tabs" role="tablist" aria-label="Días de la semana"></div>
       <div class="dayh" id="dayh"></div>
       <div class="barra-descanso">
-        <button class="btn sm" id="iniciarDescanso" type="button">Descanso</button>
-        <span class="reloj-descanso" id="relojDescanso" aria-label="Tiempo de descanso restante" hidden>1:30</span>
-        <button class="btn ghost accion-editor" id="cancelarDescanso" type="button" hidden>Cancelar descanso</button>
+        <div class="acciones-descanso">
+          <button class="btn sm" id="iniciarDescanso" type="button">Descanso</button>
+          <div class="acciones-reloj">
+            <button class="btn ghost accion-editor" id="cancelarDescanso" type="button" hidden>Cancelar descanso</button>
+            <button class="btn ghost accion-editor" id="detenerAlarma" type="button" hidden>Silenciar alarma</button>
+          </div>
+        </div>
+        <div class="marco-reloj" id="marcoReloj" hidden>
+          <span class="reloj-descanso" id="relojDescanso" role="timer" aria-label="Tiempo de descanso restante">1:30</span>
+        </div>
         <span class="estado-descanso" id="estadoDescanso" role="status"></span>
       </div>
       <div class="ptxt"><span id="ptxt"></span><span id="pser"></span></div>
@@ -901,6 +968,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   var dlg=$('login'),zona=$('zona'),user=null,day=0,perfil=null,alumnos=[],usuarioEntrenador='';
   async function api(path,body){
     var options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+    if(path==='notifications/rest'||path==='notifications/cancel-rest')options.keepalive=true;
     var response=await fetch('./api/'+path,options);
     var result=await response.json();
     if(!response.ok)throw Object.assign(new Error(result.error),{status:response.status});
@@ -938,6 +1006,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     }
     abrir(session.id,session.profile,session.photo_revision,session.schedule||[],session.billing||{current:null,history:[]});
     if(session.first_access)mostrarBienvenida(session);
+    prepararNotificaciones(session);
   }
   function abrir(id,c,revisionFoto,schedule,billing){
     user=id;perfil=c;
@@ -951,7 +1020,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('zhola').textContent='Hola, '+c.corto;
     $('zobj').textContent='Objetivo: '+c.objetivo;
     $('zdias').textContent=c.dias.length+' días a la semana';
-    $('zrutina').hidden=true;$('verRutina').hidden=!c.dias.length;
+    vistaRutina(false);$('verRutina').hidden=!c.dias.length;
     $('errorEntrenamiento').textContent='';cargasEntrenamiento=null;
     zona.hidden=false;document.documentElement.style.overflow='hidden';zona.scrollTop=0;$('zhola').focus();
   }
@@ -1109,6 +1178,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   }
   async function cerrarSesion(){
     try{
+      if(user){
+        try{await apagarSuscripcion();}catch(error){}
+      }
       await api('logout',{});
       volverAlAcceso();
     }catch(error){window.alert(error.message);}
@@ -2090,16 +2162,156 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     finally{$('guardarAlumno').disabled=false;$('cancelarAlumno').disabled=false;}
   });
 
-  var descansoActual=null,audioDescanso=null,sonidosDescanso=[];
-  function limpiarDescanso(){
-    if(descansoActual)clearInterval(descansoActual.intervalo);
-    descansoActual=null;
-    sonidosDescanso.forEach(function(tono){
-      try{tono.stop();}catch(error){}
+  var clavePush='',registroPush=null,dispositivoPush=null,colaDescansoPush=Promise.resolve();
+  var claveLocalPush='lf:notificaciones:cuenta';
+
+  function propietarioPush(){
+    try{return localStorage.getItem(claveLocalPush);}catch(error){return null;}
+  }
+  function guardarPropietarioPush(id){
+    try{
+      if(id)localStorage.setItem(claveLocalPush,id);
+      else localStorage.removeItem(claveLocalPush);
+    }catch(error){}
+  }
+  function estadoNotificaciones(texto,activado){
+    $('estadoNotificaciones').textContent=texto;
+    $('activarNotificaciones').textContent=activado?'Desactivar en este dispositivo':'Activar notificaciones';
+  }
+  function claveAplicacionPush(){
+    var texto=clavePush.replace(/-/g,'+').replace(/_/g,'/');
+    texto=texto.padEnd(Math.ceil(texto.length/4)*4,'=');
+    return Uint8Array.from(atob(texto),function(caracter){return caracter.charCodeAt(0);});
+  }
+  async function guardarSuscripcion(suscripcion,id){
+    var respuesta=await api('notifications/subscribe',{subscription:suscripcion.toJSON()});
+    if(user!==id)return;
+    dispositivoPush=respuesta.device;
+    guardarPropietarioPush(id);
+    estadoNotificaciones('Avisos activados en este dispositivo.',true);
+  }
+  async function prepararNotificaciones(sesion){
+    clavePush=sesion.push_public_key||'';
+    dispositivoPush=null;registroPush=null;
+    var boton=$('activarNotificaciones');
+    boton.hidden=true;
+    if(esIOS&&!modoApp){
+      estadoNotificaciones('En iPhone o iPad, abre López Fit desde su icono en la pantalla de inicio.',false);
+      return;
+    }
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+      estadoNotificaciones('Este navegador no admite los avisos de la app.',false);
+      return;
+    }
+    if(!clavePush){
+      estadoNotificaciones('Los avisos todavía no están configurados.',false);
+      return;
+    }
+    if(Notification.permission==='denied'){
+      estadoNotificaciones('Permite avisos de López Fit en los ajustes de notificaciones del dispositivo.',false);
+      return;
+    }
+    var id=sesion.id;
+    estadoNotificaciones('Puedes recibir avisos de entreno y del temporizador.',false);
+    try{
+      await navigator.serviceWorker.register('./sw.js');
+      var registro=await navigator.serviceWorker.ready;
+      if(user!==id)return;
+      registroPush=registro;
+      boton.hidden=false;
+      var suscripcion=await registro.pushManager.getSubscription();
+      if(suscripcion&&propietarioPush()&&propietarioPush()!==id){
+        await suscripcion.unsubscribe();
+        guardarPropietarioPush(null);
+      }else if(suscripcion&&propietarioPush()===id&&Notification.permission==='granted'){
+        await guardarSuscripcion(suscripcion,id);
+      }
+    }catch(error){
+      if(user===id)estadoNotificaciones(error.message||'No se pudieron cargar los avisos.',false);
+    }
+  }
+  $('activarNotificaciones').onclick=async function(){
+    var boton=this,id=user;
+    boton.disabled=true;
+    try{
+      if(dispositivoPush){
+        await apagarSuscripcion();
+        estadoNotificaciones('Avisos desactivados en este dispositivo.',false);
+        return;
+      }
+      var suscripcion=await registroPush.pushManager.subscribe({
+        userVisibleOnly:true,applicationServerKey:claveAplicacionPush()
+      });
+      if(user===id)await guardarSuscripcion(suscripcion,id);
+    }catch(error){
+      if(user===id)estadoNotificaciones(Notification.permission==='denied'
+        ?'Activa el permiso en los ajustes de notificaciones del dispositivo.'
+        :error.message||'No se pudieron activar los avisos.',false);
+    }
+    finally{boton.disabled=false;}
+  };
+  async function apagarSuscripcion(){
+    if(!registroPush)return;
+    var suscripcion=await registroPush.pushManager.getSubscription();
+    if(suscripcion)await suscripcion.unsubscribe();
+    var dispositivo=dispositivoPush;
+    dispositivoPush=null;
+    guardarPropietarioPush(null);
+    if(dispositivo)await api('notifications/unsubscribe',{device:dispositivo});
+  }
+  function encolarAvisoDescanso(accion,descanso){
+    if(!descanso.device)return;
+    colaDescansoPush=colaDescansoPush.then(async function(){
+      if(accion==='rest'&&descansoActual!==descanso)return;
+      var demora=descanso.fin-Date.now();
+      if(accion==='rest'&&demora<=0)return;
+      await api('notifications/'+accion,{device:descanso.device,timer:descanso.id,delay:Math.min(90000,Math.max(1,demora))});
+    }).catch(function(){
+      if(accion==='rest'&&descansoActual===descanso){
+        $('estadoDescanso').textContent='El aviso con la pantalla bloqueada no se pudo programar.';
+      }
     });
-    sonidosDescanso=[];
-    $('relojDescanso').hidden=true;$('cancelarDescanso').hidden=true;
+  }
+
+  function vistaRutina(activa){
+    $('panelAtleta').hidden=activa;
+    $('zrutina').hidden=!activa;
+    $('volverRutina').hidden=!activa;
+    $('salir').hidden=activa;
+    zona.scrollTop=0;
+  }
+  $('volverRutina').onclick=function(){
+    limpiarDescanso();
+    vistaRutina(false);
+    $('verRutina').focus();
+  };
+  $('verUniformes').onclick=function(){
+    var titulo=$('tituloUniformes');
+    titulo.focus({preventScroll:true});
+    $('uniformesAtleta').scrollIntoView({
+      behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'
+    });
+  };
+
+  var descansoActual=null,audioDescanso=null,tonoDescanso=null;
+  var DURACION_ALARMA=8.5;
+  function limpiarDescanso(){
+    if(descansoActual){
+      clearInterval(descansoActual.intervalo);
+      if(Date.now()<descansoActual.fin)encolarAvisoDescanso('cancel-rest',descansoActual);
+    }
+    descansoActual=null;
+    apagarAlarma();
+    $('marcoReloj').hidden=true;$('cancelarDescanso').hidden=true;
     $('estadoDescanso').textContent='';
+  }
+  function apagarAlarma(){
+    if(tonoDescanso){
+      var tono=tonoDescanso;
+      tonoDescanso=null;
+      try{tono.stop();}catch(error){}
+    }
+    $('detenerAlarma').hidden=true;
   }
   function actualizarDescanso(){
     if(!descansoActual)return;
@@ -2108,34 +2320,41 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     if(restante===0){
       clearInterval(descansoActual.intervalo);
       $('cancelarDescanso').hidden=true;
+      $('detenerAlarma').hidden=!tonoDescanso;
       $('estadoDescanso').textContent='Descanso terminado';
     }
   }
   function programarAlarma(descanso){
     if(descansoActual!==descanso)return;
     var inicio=audioDescanso.currentTime+Math.max(0,(descanso.fin-Date.now())/1000);
-    for(var i=0;i<5;i++){
-      var momento=inicio+i*.36;
-      var tono=audioDescanso.createOscillator();
-      const volumen=audioDescanso.createGain();
-      tono.type='square';
-      tono.frequency.setValueAtTime(i%2===0?820:1120,momento);
-      volumen.gain.setValueAtTime(0,momento);
-      volumen.gain.linearRampToValueAtTime(.32,momento+.025);
-      volumen.gain.linearRampToValueAtTime(.32,momento+.15);
-      volumen.gain.linearRampToValueAtTime(0,momento+.23);
-      tono.connect(volumen);volumen.connect(audioDescanso.destination);
-      tono.onended=function(){this.disconnect();volumen.disconnect();};
-      tono.start(momento);tono.stop(momento+.24);
-      sonidosDescanso.push(tono);
+    var fin=inicio+DURACION_ALARMA;
+    var tono=audioDescanso.createOscillator(),volumen=audioDescanso.createGain();
+    tono.type='triangle';
+    for(var i=0;i*.45<DURACION_ALARMA;i++){
+      tono.frequency.setValueAtTime(i%2===0?810:1110,inicio+i*.45);
     }
+    volumen.gain.setValueAtTime(0,inicio);
+    volumen.gain.linearRampToValueAtTime(.38,inicio+.045);
+    volumen.gain.setValueAtTime(.38,fin-.09);
+    volumen.gain.linearRampToValueAtTime(0,fin);
+    tono.connect(volumen);volumen.connect(audioDescanso.destination);
+    tono.onended=function(){
+      tono.disconnect();volumen.disconnect();
+      if(tonoDescanso===tono){
+        tonoDescanso=null;$('detenerAlarma').hidden=true;
+      }
+    };
+    tonoDescanso=tono;
+    tono.start(inicio);tono.stop(fin);
   }
   $('iniciarDescanso').onclick=function(){
     limpiarDescanso();
-    var descanso={fin:Date.now()+90000,intervalo:setInterval(actualizarDescanso,200)};
+    var descanso={fin:Date.now()+90000,intervalo:setInterval(actualizarDescanso,200),
+      device:dispositivoPush,id:dispositivoPush?crypto.randomUUID():null};
     descansoActual=descanso;
-    $('relojDescanso').hidden=false;$('cancelarDescanso').hidden=false;
+    $('marcoReloj').hidden=false;$('cancelarDescanso').hidden=false;
     actualizarDescanso();
+    encolarAvisoDescanso('rest',descanso);
     try{
       var ContextoAudio=window.AudioContext||window.webkitAudioContext;
       if(ContextoAudio){
@@ -2146,22 +2365,23 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     }catch(error){}
   };
   $('cancelarDescanso').onclick=function(){limpiarDescanso();$('iniciarDescanso').focus();};
+  $('detenerAlarma').onclick=function(){apagarAlarma();$('iniciarDescanso').focus();};
 
   var dialogoCarga=$('dialogoCarga'),cargasEntrenamiento=null,ejercicioActivo=null;
   var guardandoCarga=false;
   $('verRutina').onclick=async function(){
-    var boton=this;
+    var boton=this,atleta=user;
     boton.disabled=true;
     $('errorEntrenamiento').textContent='';
     try{
-      cargasEntrenamiento=await api('training-loads');
-      if(!perfil||zona.hidden)return;
+      var datos=await api('training-loads');
+      if(user!==atleta||!perfil||zona.hidden)return;
+      cargasEntrenamiento=datos;
       var hoy=new Date(cargasEntrenamiento.date+'T12:00:00').getDay();
       day=0;
       perfil.dias.forEach(function(d,i){if(d.w===hoy)day=i;});
-      boton.hidden=true;$('zrutina').hidden=false;render();
-      var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-      $('zrutina').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
+      vistaRutina(true);render();
+      $('tituloVistaRutina').focus({preventScroll:true});
     }catch(error){$('errorEntrenamiento').textContent=error.message;}
     finally{boton.disabled=false;}
   };
@@ -2204,7 +2424,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       if(user!==atleta)return;
       if(error.status===409||error.status===404){
         dialogoCarga.close();
-        $('zrutina').hidden=true;$('verRutina').hidden=false;
+        limpiarDescanso();vistaRutina(false);$('verRutina').hidden=false;
         $('errorEntrenamiento').textContent=error.message;
         if(error.status===404){
           try{

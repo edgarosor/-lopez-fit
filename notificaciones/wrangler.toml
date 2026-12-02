@@ -1,0 +1,11 @@
+name = "lopez-fit-notificaciones"
+main = "worker.js"
+compatibility_date = "2026-01-15"
+
+[[durable_objects.bindings]]
+name = "ATHLETES"
+class_name = "AthleteNotifications"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AthleteNotifications"]

@@ -18,12 +18,19 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from urllib.error import URLError
+from urllib.request import Request, urlopen
 
 from cryptography.fernet import Fernet
 from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 DATABASE_URL = os.environ.get("DATABASE_URL")
+PUSH_URL = os.environ.get("PUSH_GATEWAY_URL", "").rstrip("/")
+PUSH_TOKEN = os.environ.get("PUSH_GATEWAY_TOKEN", "")
+PUSH_KEY = os.environ.get("PUSH_VAPID_PUBLIC_KEY", "")
+PUSH_CONFIGURED = bool(PUSH_URL and PUSH_TOKEN and PUSH_KEY)
+
 os.umask(0o077)
 
 if DATABASE_URL:
@@ -132,6 +139,11 @@ with db.transaction():
     )""")
     db.execute("""CREATE INDEX IF NOT EXISTS athlete_payments_history
                   ON athlete_payments (account, paid_date DESC, id)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS notification_devices (
+        account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        device TEXT NOT NULL, session_token TEXT NOT NULL,
+        PRIMARY KEY (account, device)
+    )""")
 YEAR = 365 * 86400
 failed_logins = defaultdict(deque)
 
@@ -307,6 +319,43 @@ if not db.execute("SELECT 1 FROM accounts WHERE role='coach'").fetchone():
 db.close()
 
 
+class PushUnavailable(Exception):
+    pass
+
+
+def push_gateway(action, account, **fields):
+    payload = json.dumps({"account": account, **fields}).encode()
+    request = Request(f"{PUSH_URL}/{action}", data=payload, headers={
+        "Authorization": f"Bearer {PUSH_TOKEN}", "Content-Type": "application/json",
+    })
+    try:
+        with urlopen(request, timeout=6) as response:
+            if response.status != 200:
+                raise PushUnavailable("No se pudieron sincronizar las notificaciones. Inténtalo de nuevo.")
+    except (URLError, OSError, ValueError):
+        raise PushUnavailable("No se pudieron sincronizar las notificaciones. Inténtalo de nuevo.") from None
+
+
+def read_push_subscription(value):
+    if not isinstance(value, dict) or not isinstance(value.get("keys"), dict):
+        raise ValueError("La suscripción a notificaciones no es válida.")
+    endpoint = value.get("endpoint")
+    if not isinstance(endpoint, str) or len(endpoint) > 2048:
+        raise ValueError("El servicio de notificaciones no es compatible.")
+    address = urlsplit(endpoint)
+    host = address.hostname or ""
+    if (address.scheme != "https" or address.username or address.password or address.port not in (443, None)
+        or not (host in {"fcm.googleapis.com", "android.googleapis.com"}
+                or host.endswith((".push.apple.com", ".push.services.mozilla.com", ".notify.windows.com")))):
+        raise ValueError("El servicio de notificaciones no es compatible.")
+    keys = value["keys"]
+    for name, length in (("p256dh", 87), ("auth", 22)):
+        if not isinstance(keys.get(name), str) or not re.fullmatch(r"[a-zA-Z0-9_-]{" + str(length) + "}", keys[name]):
+            raise ValueError("Las claves de la suscripción no son válidas.")
+    device = hashlib.sha256(endpoint.encode()).hexdigest()
+    return device, {"endpoint": endpoint, "expirationTime": None, "keys": {"p256dh": keys["p256dh"], "auth": keys["auth"]}}
+
+
 class Handler(BaseHTTPRequestHandler):
     def handle_one_request(self):
         try:
@@ -353,6 +402,7 @@ class Handler(BaseHTTPRequestHandler):
             info["billing"] = self.billing_info(row["id"])
             completed = db.execute("SELECT 1 FROM athlete_onboarding WHERE account=?", (row["id"],)).fetchone()
             info["first_access"] = completed is None
+            info["push_public_key"] = PUSH_KEY if PUSH_CONFIGURED else None
         return info
 
     def students(self):
@@ -444,6 +494,9 @@ class Handler(BaseHTTPRequestHandler):
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+            "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+            **{f"/uniformes/{name}.webp": (f"uniformes/{name}.webp", "image/webp")
+               for name in ("tirantes", "manga-corta", "sudadera")},
             **{f"/icon-{size}.png": (f"icon-{size}.png", "image/png") for size in (180,192,512)},
         }
         if path not in files:
@@ -474,9 +527,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.login(data)
         row, digest = self.account()
         if path == "/api/logout":
+            if row and row["role"] == "student":
+                self.logout_notifications(row["id"], digest)
             with db.transaction():
                 db.execute("DELETE FROM sessions WHERE token=?", (digest,))
             return self.reply(200, {}, "")
+        if path.startswith("/api/notifications/"):
+            if not row or row["role"] != "student":
+                return self.reply(403, {"error": "Inicia sesión como atleta."})
+            return self.notification_action(path.removeprefix("/api/notifications/"), row["id"], digest, data)
         if path == "/api/onboarding":
             if not row or row["role"] != "student":
                 return self.reply(403, {"error": "Solo el atleta puede preparar su cuenta."})
@@ -505,7 +564,10 @@ class Handler(BaseHTTPRequestHandler):
         if path in coach_actions:
             if not row or row["role"] != "coach":
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
-            return coach_actions[path](data)
+            try:
+                return coach_actions[path](data)
+            except PushUnavailable as error:
+                return self.reply(503, {"error": str(error)})
         return self.reply(404, {"error": "Página no encontrada."})
 
     def attempts_limited(self, address):
@@ -697,14 +759,18 @@ class Handler(BaseHTTPRequestHandler):
         new_revision = uuid.uuid4().hex
         stored = json.dumps(normalized)
         with db.transaction():
+            if not self.lock_account(account):
+                return self.reply(404, {"error": "Atleta no encontrado."})
             if revision is None:
                 saved = db.execute("""INSERT INTO training_schedules (account, slots, revision) VALUES (?,?,?)
                                       ON CONFLICT (account) DO NOTHING""", (account, stored, new_revision))
             else:
                 saved = db.execute("""UPDATE training_schedules SET slots=?, revision=?
                                       WHERE account=? AND revision=?""", (stored, new_revision, account, revision))
-        if not saved.rowcount:
-            return self.reply(409, {"error": "El horario cambió en otra sesión. Cierra y vuelve a abrir el editor."})
+            if not saved.rowcount:
+                return self.reply(409, {"error": "El horario cambió en otra sesión. Cierra y vuelve a abrir el editor."})
+            if self.has_notification_devices(account):
+                push_gateway("schedule", account, slots=normalized)
         return self.reply(200, {"slots": normalized, "revision": new_revision})
 
     def profile_photo(self, account):
@@ -801,6 +867,66 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "Ese usuario ya existe."})
         return self.reply(200, self.session_info(row))
 
+    def has_notification_devices(self, account):
+        return PUSH_CONFIGURED and db.execute("SELECT 1 FROM notification_devices WHERE account=? LIMIT 1",
+                                              (account,)).fetchone() is not None
+
+    def logout_notifications(self, account, digest):
+        if not PUSH_CONFIGURED:
+            return
+        try:
+            with db.transaction():
+                if not self.lock_account(account):
+                    return
+                devices = db.execute("SELECT device FROM notification_devices WHERE account=? AND session_token=?",
+                                     (account, digest)).fetchall()
+                for device in devices:
+                    push_gateway("unsubscribe", account, device=device["device"])
+                db.execute("DELETE FROM notification_devices WHERE account=? AND session_token=?", (account, digest))
+        except PushUnavailable:
+            self.log_error("Could not remove push subscription during logout")
+
+    def notification_action(self, action, account, digest, data):
+        if not PUSH_CONFIGURED:
+            return self.reply(503, {"error": "Las notificaciones todavía no están configuradas."})
+        try:
+            with db.transaction():
+                if not self.lock_account(account) or not self.account()[0]:
+                    return self.reply(403, {"error": "Tu sesión ya no está activa."})
+                if action == "subscribe":
+                    device, subscription = read_push_subscription(data.get("subscription"))
+                    push_gateway("subscribe", account, device=device, subscription=subscription,
+                                 slots=self.training_schedule(account)["slots"])
+                    db.execute("""INSERT INTO notification_devices (account, device, session_token)
+                                  VALUES (?,?,?) ON CONFLICT (account, device) DO UPDATE SET
+                                  session_token=excluded.session_token""", (account, device, digest))
+                    return self.reply(200, {"device": device})
+                device = data.get("device")
+                if not isinstance(device, str) or not re.fullmatch(r"[a-f0-9]{64}", device):
+                    return self.reply(400, {"error": "Activa las notificaciones en este dispositivo."})
+                owned = db.execute("""SELECT 1 FROM notification_devices
+                                    WHERE account=? AND device=? AND session_token=?""", (account, device, digest)).fetchone()
+                if not owned:
+                    return self.reply(403, {"error": "Activa de nuevo las notificaciones en este dispositivo."})
+                if action == "unsubscribe":
+                    push_gateway("unsubscribe", account, device=device)
+                    db.execute("DELETE FROM notification_devices WHERE account=? AND device=?", (account, device))
+                elif action in {"rest", "cancel-rest"}:
+                    timer = data.get("timer")
+                    delay = data.get("delay", 0)
+                    if not isinstance(timer, str) or not re.fullmatch(r"[a-f0-9-]{36}", timer):
+                        return self.reply(400, {"error": "Temporizador inválido."})
+                    if action == "rest" and (type(delay) is not int or not 1 <= delay <= 90_000):
+                        return self.reply(400, {"error": "Tiempo de descanso inválido."})
+                    push_gateway(action, account, device=device, timer=timer, delay=delay)
+                else:
+                    return self.reply(404, {"error": "Página no encontrada."})
+            return self.reply(200, {})
+        except PushUnavailable as error:
+            return self.reply(503, {"error": str(error)})
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+
     def lock_account(self, account):
         db.execute("UPDATE accounts SET id=id WHERE id=?", (account,))
         return db.execute("SELECT * FROM accounts WHERE id=?", (account,)).fetchone()
@@ -822,6 +948,8 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute("INSERT INTO disabled_athletes (account) VALUES (?) ON CONFLICT (account) DO NOTHING",
                            (account,))
                 db.execute("DELETE FROM sessions WHERE account=?", (account,))
+            if self.has_notification_devices(account):
+                push_gateway("enable", account, enabled=enabled)
         return self.reply(200, self.students())
 
     def remove_athlete(self, data):
@@ -837,6 +965,8 @@ class Handler(BaseHTTPRequestHandler):
             expected = details["full_name"] if details and details["full_name"] else json.loads(latest["profile"])["corto"]
             if data.get("confirm") != expected:
                 return self.reply(400, {"error": "Escribe el nombre del atleta para confirmar."})
+            if self.has_notification_devices(account):
+                push_gateway("purge", account)
             for table in ("sessions", "student_details", "body_weights", "exercise_loads",
                           "training_schedules", "profile_photos"):
                 db.execute(f"DELETE FROM {table} WHERE account=?", (account,))
