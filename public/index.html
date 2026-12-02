@@ -279,6 +279,19 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .insignia-cuenta{display:inline-block;font-size:.8rem;font-weight:700;background:#e6e8ed;padding:.1rem .5rem;border-radius:.45rem}
 .insignia-impago{color:#912031;font-weight:750}
 @media(max-width:430px){.pago-campos{grid-template-columns:1fr;gap:0}}
+.resumen-pagos{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.resumen-pagos button{display:flex;align-items:center;justify-content:space-between;gap:.45rem 1rem;flex-wrap:wrap;width:100%;min-height:56px;padding:.7rem 1rem;border:1px solid var(--line);border-radius:.7rem;background:var(--surface);text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.resumen-pagos button:hover{border-color:var(--accent)}
+.resumen-pagos .insignia-impago{font-size:.77rem;line-height:1.35;padding:.25rem .55rem;border-radius:.35rem;background:#ffe5e8}
+.resumen-pagos .estado-pago-neutro{font-size:.82rem;color:var(--muted)}
+#vistaFotoBienvenida{display:block;border-radius:50%;object-fit:cover;margin-top:.7rem}
+#dialogoBienvenida{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
+.barra-descanso{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .85rem;margin:.75rem 0 1rem;padding:.65rem .75rem;border-radius:.7rem;background:var(--surface)}
+.barra-descanso .btn{margin:0}
+.reloj-descanso{font-weight:800;font-variant-numeric:tabular-nums;font-size:1.45rem;min-width:3ch}
+.estado-descanso{font-weight:700;color:#8f1722}
+.estado-descanso:empty{display:none}
+@media(max-width:600px){.resumen-pagos{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -469,12 +482,44 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <section id="zrutina" class="rise" hidden>
       <div class="tabs" id="tabs" role="tablist" aria-label="Días de la semana"></div>
       <div class="dayh" id="dayh"></div>
+      <div class="barra-descanso">
+        <button class="btn sm" id="iniciarDescanso" type="button">Descanso</button>
+        <span class="reloj-descanso" id="relojDescanso" aria-label="Tiempo de descanso restante" hidden>1:30</span>
+        <button class="btn ghost accion-editor" id="cancelarDescanso" type="button" hidden>Cancelar descanso</button>
+        <span class="estado-descanso" id="estadoDescanso" role="status"></span>
+      </div>
       <div class="ptxt"><span id="ptxt"></span><span id="pser"></span></div>
       <div class="prog"><i id="pbar"></i></div>
       <div id="lista"></div>
     </section>
   </div>
 </div>
+<dialog id="dialogoBienvenida" aria-labelledby="tituloBienvenida">
+  <form class="dlg" id="formBienvenida">
+    <h2 id="tituloBienvenida">Tu primer acceso</h2>
+    <p>Elige tu usuario, tu clave y tu foto de perfil.</p>
+    <label for="usuarioBienvenida">Usuario</label>
+    <input id="usuarioBienvenida" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required>
+    <label for="claveBienvenida">Clave nueva (opcional)</label>
+    <input id="claveBienvenida" type="password" autocomplete="new-password" minlength="4" maxlength="128">
+    <div id="confirmacionBienvenida" hidden>
+      <label for="repiteBienvenida">Repite la clave nueva</label>
+      <input id="repiteBienvenida" type="password" autocomplete="new-password" maxlength="128">
+    </div>
+    <div id="claveActualBienvenidaGrupo" hidden>
+      <label for="claveActualBienvenida">Clave actual para confirmar el cambio</label>
+      <input id="claveActualBienvenida" type="password" autocomplete="current-password" maxlength="128">
+    </div>
+    <label for="fotoBienvenida">Foto de perfil (opcional)</label>
+    <input id="fotoBienvenida" type="file" accept="image/*">
+    <img id="vistaFotoBienvenida" alt="Vista previa de tu foto" width="72" height="72" hidden>
+    <p class="err" id="estadoBienvenida" role="alert"></p>
+    <div class="row">
+      <button class="btn" type="submit" id="guardarBienvenida">Guardar y entrar</button>
+      <button class="btn ghost" type="button" id="omitirBienvenida">Seguir sin cambios</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dialogoCarga" aria-labelledby="tituloCarga">
   <form class="dlg" id="formCarga">
     <h2 id="tituloCarga">Registrar ejercicio</h2>
@@ -519,6 +564,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <strong>Rutinas guardadas</strong>
         <span>Editar planes y asignarlos a atletas</span>
       </button>
+      <button class="cuadro-panel" id="verPagosPendientes" type="button" aria-controls="vistaPagos">
+        <strong>Pagos pendientes</strong>
+        <span id="resumenCantidadPendientes">Fechas e historial por atleta</span>
+      </button>
       <button class="cuadro-panel" id="miCuenta" type="button" aria-haspopup="dialog">
         <strong>Mi cuenta</strong>
         <span>Cambiar usuario o clave</span>
@@ -542,6 +591,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       </div>
       <p class="mensaje-vacio" id="sinRutinas">Todavía no hay rutinas guardadas.</p>
       <div class="cuadros-atletas" id="listaRutinas"></div>
+    </section>
+    <section id="vistaPagos" hidden aria-labelledby="tituloPendientes">
+      <div class="cabecera-panel">
+        <h3 id="tituloPendientes" tabindex="-1">Pagos pendientes</h3>
+      </div>
+      <p class="mensaje-vacio" id="sinAtletasParaPagos" hidden>Todavía no hay atletas.</p>
+      <ul class="resumen-pagos" id="atletasParaPagos"></ul>
     </section>
   </div>
   <dialog id="dialogoAtleta" aria-labelledby="modoAlumno">
@@ -735,6 +791,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
             </div>
             <label for="fechaPagoRecibido">Fecha en que se recibió</label>
             <input id="fechaPagoRecibido" type="date" required>
+            <label for="metodoPago">Método de pago</label>
+            <select id="metodoPago" required>
+              <option value="">Selecciona un método</option>
+              <option value="cash">Efectivo</option>
+              <option value="card">Tarjeta</option>
+            </select>
             <p class="err" id="errorRegistrarPago" role="alert"></p>
             <button type="submit" class="btn">Guardar pago recibido</button>
           </form>
@@ -871,10 +933,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       [alumnos,planes]=await Promise.all([api('students'),api('routine-templates')]);
       $('entrenador').hidden=false;
       document.documentElement.style.overflow='hidden';
-      vistaPanel('inicio',true);
+      vistaPanel('inicio',true);renderPagosPendientes();
       return;
     }
     abrir(session.id,session.profile,session.photo_revision,session.schedule||[],session.billing||{current:null,history:[]});
+    if(session.first_access)mostrarBienvenida(session);
   }
   function abrir(id,c,revisionFoto,schedule,billing){
     user=id;perfil=c;
@@ -956,10 +1019,87 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   };
   $('quitarFoto').onclick=function(){guardarFoto(null);};
 
+  var dialogoBienvenida=$('dialogoBienvenida'),usuarioInicial='',vistaPreviaBienvenida=null;
+  var guardandoBienvenida=false;
+
+  function mostrarBienvenida(sesion){
+    $('formBienvenida').reset();
+    usuarioInicial=sesion.username;
+    $('usuarioBienvenida').value=usuarioInicial;
+    $('estadoBienvenida').textContent='';
+    actualizarBienvenida();
+    dialogoBienvenida.showModal();
+  }
+  function actualizarBienvenida(){
+    var nueva=$('claveBienvenida').value;
+    var cambioUsuario=$('usuarioBienvenida').value.trim()!==usuarioInicial;
+    $('confirmacionBienvenida').hidden=!nueva;
+    $('repiteBienvenida').required=!!nueva;
+    $('claveActualBienvenidaGrupo').hidden=!(nueva||cambioUsuario);
+    $('claveActualBienvenida').required=!!(nueva||cambioUsuario);
+  }
+  $('usuarioBienvenida').oninput=$('claveBienvenida').oninput=actualizarBienvenida;
+  function limpiarVistaBienvenida(){
+    if(vistaPreviaBienvenida)URL.revokeObjectURL(vistaPreviaBienvenida);
+    vistaPreviaBienvenida=null;
+    $('vistaFotoBienvenida').removeAttribute('src');$('vistaFotoBienvenida').hidden=true;
+  }
+  $('fotoBienvenida').onchange=function(){
+    limpiarVistaBienvenida();
+    var archivo=this.files[0];
+    if(archivo){
+      vistaPreviaBienvenida=URL.createObjectURL(archivo);
+      $('vistaFotoBienvenida').src=vistaPreviaBienvenida;
+      $('vistaFotoBienvenida').hidden=false;
+    }
+  };
+  $('vistaFotoBienvenida').onerror=function(){this.hidden=true;};
+  dialogoBienvenida.addEventListener('cancel',function(e){e.preventDefault();});
+  dialogoBienvenida.addEventListener('close',function(){
+    $('formBienvenida').reset();limpiarVistaBienvenida();
+  });
+  async function guardarBienvenida(omitir){
+    var id=user;
+    guardandoBienvenida=true;
+    $('guardarBienvenida').disabled=true;$('omitirBienvenida').disabled=true;
+    $('estadoBienvenida').textContent='';
+    try{
+      var campos={};
+      if(!omitir){
+        var nueva=$('claveBienvenida').value;
+        if(nueva&&nueva!==$('repiteBienvenida').value){
+          $('repiteBienvenida').focus();
+          throw new Error('Las claves nuevas no coinciden.');
+        }
+        campos={username:$('usuarioBienvenida').value.trim(),newPassword:nueva,
+          currentPassword:$('claveActualBienvenida').value};
+        var archivo=$('fotoBienvenida').files[0];
+        if(archivo)campos.jpeg=await prepararFoto(archivo);
+      }
+      if(user!==id)return;
+      var sesion=await api('onboarding',campos);
+      if(user!==id)return;
+      mostrarFoto(sesion.photo_revision);
+      dialogoBienvenida.close();
+      $('zhola').focus();
+    }catch(error){if(user===id)$('estadoBienvenida').textContent=error.message;}
+    finally{
+      guardandoBienvenida=false;
+      $('guardarBienvenida').disabled=false;$('omitirBienvenida').disabled=false;
+    }
+  }
+  $('formBienvenida').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(!guardandoBienvenida)guardarBienvenida(false);
+  });
+  $('omitirBienvenida').onclick=function(){if(!guardandoBienvenida)guardarBienvenida(true);};
+
   function volverAlAcceso(){
     if($('dialogoCarga').open)$('dialogoCarga').close();
+    if(dialogoBienvenida.open)dialogoBienvenida.close();
+    limpiarDescanso();
     zona.hidden=true;$('entrenador').hidden=true;
-    $('alumnos').replaceChildren();$('listaRutinas').replaceChildren();
+    $('alumnos').replaceChildren();$('listaRutinas').replaceChildren();$('atletasParaPagos').replaceChildren();
     $('formAlumno').reset();altaPendiente=null;borradorAlta=null;planes=[];
     $('avisoEntrenador').textContent='';cargasEntrenamiento=null;
     mostrarFoto(null);$('estadoFoto').textContent='';mostrarHorario([]);
@@ -1062,9 +1202,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('inicioEntrenador').hidden=vista!=='inicio';
     $('vistaAtletas').hidden=vista!=='atletas';
     $('vistaRutinas').hidden=vista!=='rutinas';
+    $('vistaPagos').hidden=vista!=='pagos';
     $('volverPanel').hidden=vista==='inicio';
     $('entrenador').scrollTop=0;
-    if(enfocar)$({inicio:'tituloEntrenador',atletas:'tituloAtletas',rutinas:'tituloBiblioteca'}[vista]).focus();
+    if(enfocar)$({inicio:'tituloEntrenador',atletas:'tituloAtletas',rutinas:'tituloBiblioteca',pagos:'tituloPendientes'}[vista]).focus();
   }
   $('volverPanel').onclick=function(){vistaPanel('inicio',true);};
   $('verAtletas').onclick=function(){
@@ -1075,6 +1216,46 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('buscarAtleta').oninput=function(){renderAlumnos();};
   $('verRutinas').onclick=function(){renderPlanes();vistaPanel('rutinas',true);};
   $('crearRutina').onclick=$('crearDesdeRutinas').onclick=function(){editarPlan(null);};
+
+  function renderPagosPendientes(){
+    var pendientes=alumnos.filter(function(atleta){return atleta.payment_pending;}).length;
+    $('resumenCantidadPendientes').textContent=pendientes
+      ?pendientes+(pendientes===1?' pago pendiente':' pagos pendientes')
+      :'Fechas e historial por atleta';
+    if($('vistaPagos').hidden)return;
+    $('sinAtletasParaPagos').hidden=alumnos.length>0;
+    var lista=$('atletasParaPagos');
+    lista.replaceChildren();
+    var ordenados=alumnos.slice().sort(function(a,b){
+      return Number(b.payment_pending)-Number(a.payment_pending)
+        ||(a.payment_pending&&b.payment_pending?a.payment_due.localeCompare(b.payment_due):0)
+        ||nombreAlumno(a).localeCompare(nombreAlumno(b),'es');
+    });
+    ordenados.forEach(function(atleta){
+      var fila=element('li'),boton=element('button');
+      boton.type='button';
+      boton.setAttribute('aria-haspopup','dialog');
+      var etiqueta=atleta.payment_pending?'PAGO PENDIENTE':(atleta.payment_due?'Pagado':'Sin plan');
+      var estado=element('span',etiqueta);
+      estado.className=atleta.payment_pending?'insignia-impago':'estado-pago-neutro';
+      boton.append(element('strong',nombreAlumno(atleta)),estado);
+      boton.onclick=function(){verPagos(atleta);};
+      fila.append(boton);lista.append(fila);
+    });
+  }
+  $('verPagosPendientes').onclick=async function(){
+    vistaPanel('pagos',true);
+    renderPagosPendientes();
+    var entrenador=usuarioEntrenador;
+    try{
+      var actuales=await api('students');
+      if(usuarioEntrenador!==entrenador||dialogoPagos.open)return;
+      alumnos=actuales;
+      renderPagosPendientes();
+    }catch(error){
+      if(usuarioEntrenador===entrenador)$('avisoEntrenador').textContent=error.message;
+    }
+  };
 
   function renderPlanes(){
     $('listaRutinas').replaceChildren();
@@ -1343,6 +1524,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       var fila=element('li'),datos=element('div');
       var fecha='Recibido el '+fechaCorta(pago.paid_date);
       if(pago.due_date)fecha+=' · Fecha prevista '+fechaCorta(pago.due_date);
+      fecha+=' · '+({cash:'Efectivo',card:'Tarjeta'}[pago.method]||'Método sin indicar');
       datos.append(element('strong',pago.label),element('span',fecha));
       var importe=element('span',importePago(pago.amount));
       importe.className='importe-pago';
@@ -1413,6 +1595,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('nombreHistoricoPago').value=actual?.plan==='custom'?actual.label:'';
     $('importeHistoricoPago').value=actual?importeEditable(actual.amount):'';
     $('fechaPagoRecibido').max=datos.today;$('fechaPagoRecibido').value=datos.today;
+    $('metodoPago').value='';
     actualizarTipoPago();
     mostrarHistorialPagos('historialPagosEntrenador','sinPagosEntrenador',datos.history);
     atletaPagos.payment_pending=!!actual?.pending;
@@ -1445,7 +1628,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $(errorId).textContent='';$('estadoPagos').textContent='';
     try{
       actualizarPagos(await api(path,{id:atleta.id,revision:datosPagos.current?.revision||null,...campos}));
-      renderAlumnos(atleta.id);
+      renderAlumnos(atleta.id);renderPagosPendientes();
       $('estadoPagos').textContent=mensaje;
     }catch(error){$(errorId).textContent=error.message;}
     finally{
@@ -1463,6 +1646,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     e.preventDefault();
     guardarPago('payments',{
       operation:operacionPago,settle:$('tipoRegistroPago').value==='pendiente',paidDate:$('fechaPagoRecibido').value,
+      method:$('metodoPago').value,
       plan:$('planHistoricoPago').value,label:$('nombreHistoricoPago').value,amount:$('importeHistoricoPago').value
     },'errorRegistrarPago','Pago registrado.');
   });
@@ -1500,7 +1684,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       alumnos=await api(path,{id:atleta.id,...datos});
       dialogoAccesoAtleta.close();
       renderAlumnos(eliminado?null:atleta.id);
-      renderPlanes();
+      renderPlanes();renderPagosPendientes();
       $('avisoEntrenador').textContent=mensaje;
     }catch(error){$('errorAccesoAtleta').textContent=error.message;}
     finally{
@@ -1874,7 +2058,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     var atleta=alumnos.find(function(a){return a.username===datos.username;});
     $('buscarAtleta').value='';
     renderAlumnos(atleta?.id);
-    vistaPanel('atletas',true);
+    vistaPanel('atletas',true);renderPagosPendientes();
     $('avisoEntrenador').textContent=mensaje;
   }
   $('formAlumno').addEventListener('submit',async function(e){
@@ -1905,6 +2089,63 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     }catch(error){$('estadoAlumno').textContent=error.message;}
     finally{$('guardarAlumno').disabled=false;$('cancelarAlumno').disabled=false;}
   });
+
+  var descansoActual=null,audioDescanso=null,sonidosDescanso=[];
+  function limpiarDescanso(){
+    if(descansoActual)clearInterval(descansoActual.intervalo);
+    descansoActual=null;
+    sonidosDescanso.forEach(function(tono){
+      try{tono.stop();}catch(error){}
+    });
+    sonidosDescanso=[];
+    $('relojDescanso').hidden=true;$('cancelarDescanso').hidden=true;
+    $('estadoDescanso').textContent='';
+  }
+  function actualizarDescanso(){
+    if(!descansoActual)return;
+    var restante=Math.max(0,Math.ceil((descansoActual.fin-Date.now())/1000));
+    $('relojDescanso').textContent=Math.floor(restante/60)+':'+String(restante%60).padStart(2,'0');
+    if(restante===0){
+      clearInterval(descansoActual.intervalo);
+      $('cancelarDescanso').hidden=true;
+      $('estadoDescanso').textContent='Descanso terminado';
+    }
+  }
+  function programarAlarma(descanso){
+    if(descansoActual!==descanso)return;
+    var inicio=audioDescanso.currentTime+Math.max(0,(descanso.fin-Date.now())/1000);
+    for(var i=0;i<5;i++){
+      var momento=inicio+i*.36;
+      var tono=audioDescanso.createOscillator();
+      const volumen=audioDescanso.createGain();
+      tono.type='square';
+      tono.frequency.setValueAtTime(i%2===0?820:1120,momento);
+      volumen.gain.setValueAtTime(0,momento);
+      volumen.gain.linearRampToValueAtTime(.32,momento+.025);
+      volumen.gain.linearRampToValueAtTime(.32,momento+.15);
+      volumen.gain.linearRampToValueAtTime(0,momento+.23);
+      tono.connect(volumen);volumen.connect(audioDescanso.destination);
+      tono.onended=function(){this.disconnect();volumen.disconnect();};
+      tono.start(momento);tono.stop(momento+.24);
+      sonidosDescanso.push(tono);
+    }
+  }
+  $('iniciarDescanso').onclick=function(){
+    limpiarDescanso();
+    var descanso={fin:Date.now()+90000,intervalo:setInterval(actualizarDescanso,200)};
+    descansoActual=descanso;
+    $('relojDescanso').hidden=false;$('cancelarDescanso').hidden=false;
+    actualizarDescanso();
+    try{
+      var ContextoAudio=window.AudioContext||window.webkitAudioContext;
+      if(ContextoAudio){
+        audioDescanso=audioDescanso||new ContextoAudio();
+        if(audioDescanso.state==='running')programarAlarma(descanso);
+        else audioDescanso.resume().then(function(){programarAlarma(descanso);}).catch(function(){});
+      }
+    }catch(error){}
+  };
+  $('cancelarDescanso').onclick=function(){limpiarDescanso();$('iniciarDescanso').focus();};
 
   var dialogoCarga=$('dialogoCarga'),cargasEntrenamiento=null,ejercicioActivo=null;
   var guardandoCarga=false;

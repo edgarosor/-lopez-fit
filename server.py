@@ -120,7 +120,15 @@ with db.transaction():
     )""")
     db.execute("""CREATE TABLE IF NOT EXISTS athlete_payments (
         id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-        label TEXT NOT NULL, amount INTEGER NOT NULL, paid_date TEXT NOT NULL, due_date TEXT
+        label TEXT NOT NULL, amount INTEGER NOT NULL, paid_date TEXT NOT NULL, due_date TEXT,
+        method TEXT
+    )""")
+    if DATABASE_URL:
+        db.execute("ALTER TABLE athlete_payments ADD COLUMN IF NOT EXISTS method TEXT")
+    elif not any(column["name"] == "method" for column in db.execute("PRAGMA table_info(athlete_payments)")):
+        db.execute("ALTER TABLE athlete_payments ADD COLUMN method TEXT")
+    db.execute("""CREATE TABLE IF NOT EXISTS athlete_onboarding (
+        account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
     )""")
     db.execute("""CREATE INDEX IF NOT EXISTS athlete_payments_history
                   ON athlete_payments (account, paid_date DESC, id)""")
@@ -343,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
             info["photo_revision"] = photo["revision"] if photo else None
             info["schedule"] = self.training_schedule(row["id"])["slots"]
             info["billing"] = self.billing_info(row["id"])
+            completed = db.execute("SELECT 1 FROM athlete_onboarding WHERE account=?", (row["id"],)).fetchone()
+            info["first_access"] = completed is None
         return info
 
     def students(self):
@@ -467,6 +477,10 @@ class Handler(BaseHTTPRequestHandler):
             with db.transaction():
                 db.execute("DELETE FROM sessions WHERE token=?", (digest,))
             return self.reply(200, {}, "")
+        if path == "/api/onboarding":
+            if not row or row["role"] != "student":
+                return self.reply(403, {"error": "Solo el atleta puede preparar su cuenta."})
+            return self.complete_onboarding(row["id"], digest, data)
         if path == "/api/profile-photo":
             if not row or row["role"] != "student":
                 return self.reply(403, {"error": "Solo el atleta puede cambiar su foto de perfil."})
@@ -708,16 +722,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(jpeg)
 
-    def save_profile_photo(self, account, data):
-        if "jpeg" not in data:
-            return self.reply(400, {"error": "Elige una imagen."})
-        encoded = data["jpeg"]
-        if encoded is None:
-            with db.transaction():
-                db.execute("DELETE FROM profile_photos WHERE account=?", (account,))
-            return self.reply(200, {"photo_revision": None})
+    def photo_bytes(self, encoded):
         if not isinstance(encoded, str) or len(encoded) > 400_000:
-            return self.reply(400, {"error": "La imagen es demasiado grande."})
+            raise ValueError("La imagen es demasiado grande.")
         try:
             raw = base64.b64decode(encoded, validate=True)
             with Image.open(BytesIO(raw), formats=["JPEG"]) as source:
@@ -727,13 +734,72 @@ class Handler(BaseHTTPRequestHandler):
                 output = BytesIO()
                 photo.save(output, format="JPEG", quality=86, optimize=True)
         except (ValueError, binascii.Error, OSError, Image.DecompressionBombError):
-            return self.reply(400, {"error": "No se pudo leer la foto. Elige otra imagen."})
+            raise ValueError("No se pudo leer la foto. Elige otra imagen.") from None
+        return output.getvalue()
+
+    def store_profile_photo(self, account, photo):
         revision = uuid.uuid4().hex
+        db.execute("""INSERT INTO profile_photos (account, jpeg, revision) VALUES (?,?,?)
+                      ON CONFLICT (account) DO UPDATE SET jpeg=excluded.jpeg, revision=excluded.revision""",
+                   (account, photo, revision))
+        return revision
+
+    def save_profile_photo(self, account, data):
+        if "jpeg" not in data:
+            return self.reply(400, {"error": "Elige una imagen."})
+        encoded = data["jpeg"]
+        try:
+            photo = self.photo_bytes(encoded) if encoded is not None else None
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
         with db.transaction():
-            db.execute("""INSERT INTO profile_photos (account, jpeg, revision) VALUES (?,?,?)
-                          ON CONFLICT (account) DO UPDATE SET jpeg=excluded.jpeg, revision=excluded.revision""",
-                       (account, output.getvalue(), revision))
+            if photo is not None:
+                revision = self.store_profile_photo(account, photo)
+            else:
+                db.execute("DELETE FROM profile_photos WHERE account=?", (account,))
+                revision = None
         return self.reply(200, {"photo_revision": revision})
+
+    def complete_onboarding(self, account, digest, data):
+        username = data.get("username")
+        new_password = data.get("newPassword", "")
+        current_password = data.get("currentPassword", "")
+        if username is not None and (not isinstance(username, str) or not 1 <= len(username.strip()) <= 64
+                                     or any(ord(char) < 32 for char in username)):
+            return self.reply(400, {"error": "Introduce un usuario válido (hasta 64 caracteres)."})
+        if not isinstance(new_password, str) or (new_password and not 4 <= len(new_password) <= 128):
+            return self.reply(400, {"error": "La clave nueva debe tener entre 4 y 128 caracteres."})
+        try:
+            photo = self.photo_bytes(data["jpeg"]) if data.get("jpeg") is not None else None
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+        try:
+            with db.transaction():
+                row = self.lock_account(account)
+                if not row or not self.account()[0]:
+                    return self.reply(403, {"error": "Tu sesión ya no está activa."})
+                if db.execute("SELECT 1 FROM athlete_onboarding WHERE account=?", (account,)).fetchone():
+                    return self.reply(200, self.session_info(row))
+                username = username.strip() if username is not None else row["username"]
+                if username != row["username"] or new_password:
+                    if not isinstance(current_password, str) or not 1 <= len(current_password) <= 128:
+                        return self.reply(400, {"error": "Introduce tu clave actual para confirmar el cambio."})
+                    address = self.client_address[0]
+                    if self.attempts_limited(address):
+                        return self.reply(429, {"error": "Demasiados intentos. Espera un minuto."})
+                    if not password_matches(current_password, row["verifier"]):
+                        failed_logins[address].append(time.monotonic())
+                        return self.reply(400, {"error": "La clave actual es incorrecta."})
+                    db.execute("UPDATE accounts SET username=?, secret=?, verifier=? WHERE id=?",
+                               (username, *credentials(new_password or current_password), account))
+                    db.execute("DELETE FROM sessions WHERE account=? AND token<>?", (account, digest))
+                if photo is not None:
+                    self.store_profile_photo(account, photo)
+                db.execute("INSERT INTO athlete_onboarding (account) VALUES (?)", (account,))
+                row = db.execute("SELECT * FROM accounts WHERE id=?", (account,)).fetchone()
+        except integrity_error:
+            return self.reply(409, {"error": "Ese usuario ya existe."})
+        return self.reply(200, self.session_info(row))
 
     def lock_account(self, account):
         db.execute("UPDATE accounts SET id=id WHERE id=?", (account,))
@@ -780,7 +846,7 @@ class Handler(BaseHTTPRequestHandler):
     def billing_info(self, account):
         current = db.execute("SELECT plan, label, amount, due_date, pending, revision FROM athlete_billing "
                              "WHERE account=?", (account,)).fetchone()
-        history = db.execute("""SELECT label, amount, paid_date, due_date FROM athlete_payments
+        history = db.execute("""SELECT label, amount, paid_date, due_date, method FROM athlete_payments
                                 WHERE account=? ORDER BY paid_date DESC, id""", (account,)).fetchall()
         return {
             "current": {**dict(current), "pending": bool(current["pending"])} if current else None,
@@ -851,6 +917,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "Atleta no encontrado."})
         operation = data.get("operation")
         settle = data.get("settle")
+        method = data.get("method")
+        if method not in ("cash", "card"):
+            return self.reply(400, {"error": "Selecciona efectivo o tarjeta."})
         if not isinstance(operation, str) or not re.fullmatch(r"[0-9a-f-]{36}", operation) or type(settle) is not bool:
             return self.reply(400, {"error": "Revisa los datos del pago."})
         try:
@@ -878,8 +947,9 @@ class Handler(BaseHTTPRequestHandler):
                     label, amount, due_date = current["label"], current["amount"], current["due_date"]
                     db.execute("UPDATE athlete_billing SET pending=0, revision=? WHERE account=?",
                                (uuid.uuid4().hex, account))
-                db.execute("INSERT INTO athlete_payments (id,account,label,amount,paid_date,due_date) VALUES (?,?,?,?,?,?)",
-                           (operation, account, label, amount, paid_date.isoformat(), due_date))
+                db.execute("""INSERT INTO athlete_payments (id,account,label,amount,paid_date,due_date,method)
+                              VALUES (?,?,?,?,?,?,?)""",
+                           (operation, account, label, amount, paid_date.isoformat(), due_date, method))
         return self.reply(200, self.coach_billing(account))
 
     def student_row(self, account):
