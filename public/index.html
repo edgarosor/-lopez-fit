@@ -231,6 +231,34 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .sesion-horario input,.sesion-horario select{margin-top:.25rem}
 .horas-horario{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 @media(max-width:390px){.horas-horario{grid-template-columns:1fr}}
+.panel-entrenador{max-width:1060px;padding:clamp(1.25rem,5vw,3rem) clamp(1rem,4vw,2rem) 4rem}
+.panel-entrenador h2{margin-bottom:1.15rem}
+.cuadros-panel,.cuadros-atletas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+.cuadro-panel{position:relative;display:grid;align-content:center;gap:.45rem;min-height:145px;width:100%;padding:1.25rem 3rem 1.25rem 1.25rem;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:1rem;cursor:pointer}
+.cuadro-panel::after{content:"";position:absolute;inset:auto 1.25rem 1.35rem auto;width:.65rem;height:.65rem;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg)}
+.cuadro-panel:hover{border-color:var(--accent);box-shadow:0 .4rem 1.15rem #15151c13}
+.cuadro-panel strong{font-size:clamp(1.15rem,3vw,1.65rem);letter-spacing:-.02em;line-height:1.15}
+.cuadro-panel span{font-size:.875rem;line-height:1.35;color:var(--muted)}
+.cuadro-principal{background:var(--accent);border-color:var(--accent);color:#fff}
+.cuadro-principal span{color:#fff}
+.aviso-panel{min-height:0;margin:0 0 .85rem;color:#176733}
+.aviso-panel:empty{display:none}
+.cabecera-panel{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin-bottom:.75rem}
+.cuadros-atletas{align-items:start}
+.cuadros-atletas>.ficha{margin:0;min-width:0;overflow-wrap:anywhere}
+.tarjeta-atleta>summary{padding:.15rem 0;font-size:1.15rem}
+.tarjeta-atleta>p,.tarjeta-plan>p{margin:.5rem 0;font-size:.95rem}
+.tarjeta-atleta .btn.sm{margin-left:0;padding:.4rem .7rem;font-size:.875rem}
+.tarjeta-plan>h4{margin:0;font-size:1.15rem}
+.busqueda-atletas{display:grid;gap:.3rem;max-width:24rem;margin:0 0 1rem;font-weight:600}
+.busqueda-atletas input,.dlg select{width:100%;font:inherit;padding:.6rem .75rem;border:2px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.dlg .confirmar-rutina{display:flex;align-items:center;gap:.55rem;line-height:1.35}
+.dlg .confirmar-rutina input{width:auto;accent-color:var(--accent)}
+.mensaje-vacio{padding:1rem;background:var(--surface);border-radius:.7rem}
+#dialogoAtleta,#dialogoAsignarRutina{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
+@media(min-width:820px){.cuadros-panel,.cuadros-atletas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.cuadros-atletas{grid-template-columns:1fr}}
+@media(max-width:390px){.cuadro-panel{padding:.95rem 1.35rem .95rem .8rem;min-height:124px}.cuadro-panel::after{right:.55rem;bottom:.85rem;width:.45rem;height:.45rem}}
 </style>
 </head>
 <body>
@@ -433,16 +461,58 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <div class="zbar">
     <strong>López Fit</strong>
     <div class="zbar-acciones">
-      <button class="btn ghost sm" id="miCuenta" type="button">Mi cuenta</button>
+      <button class="btn ghost sm" id="volverPanel" type="button" hidden>Volver al panel</button>
       <button class="btn ghost sm" id="salirEntrenador" type="button">Cerrar sesión</button>
     </div>
   </div>
   <div class="panel-entrenador">
-    <h2 tabindex="-1" id="tituloEntrenador">Atletas</h2>
-    <button class="btn" id="nuevoAlumno" type="button">Añadir atleta</button>
-    <p id="avisoEntrenador" role="status"></p>
-    <form id="formAlumno" class="dlg ficha" hidden>
-      <h3 id="modoAlumno"></h3>
+    <h2 tabindex="-1" id="tituloEntrenador">Panel del entrenador</h2>
+    <p id="avisoEntrenador" class="aviso-panel" role="status"></p>
+    <div class="cuadros-panel" id="inicioEntrenador">
+      <button class="cuadro-panel cuadro-principal" id="verAtletas" type="button" aria-controls="vistaAtletas">
+        <strong>Ver atletas</strong>
+        <span>Fichas, horarios y seguimiento</span>
+      </button>
+      <button class="cuadro-panel" id="nuevoAlumno" type="button" aria-haspopup="dialog">
+        <strong>Añadir atleta</strong>
+        <span>Crear su cuenta y elegir una rutina</span>
+      </button>
+      <button class="cuadro-panel" id="crearRutina" type="button" aria-haspopup="dialog">
+        <strong>Crear rutina nueva</strong>
+        <span>Diseñar un plan para reutilizar</span>
+      </button>
+      <button class="cuadro-panel" id="verRutinas" type="button" aria-controls="vistaRutinas">
+        <strong>Rutinas guardadas</strong>
+        <span>Editar planes y asignarlos a atletas</span>
+      </button>
+      <button class="cuadro-panel" id="miCuenta" type="button" aria-haspopup="dialog">
+        <strong>Mi cuenta</strong>
+        <span>Cambiar usuario o clave</span>
+      </button>
+    </div>
+    <section id="vistaAtletas" hidden aria-labelledby="tituloAtletas">
+      <div class="cabecera-panel">
+        <h3 id="tituloAtletas" tabindex="-1">Atletas</h3>
+        <button class="btn accion-editor" type="button" id="anadirDesdeAtletas">Añadir atleta</button>
+      </div>
+      <label class="busqueda-atletas" for="buscarAtleta">Buscar atleta
+        <input id="buscarAtleta" type="search" autocomplete="off" placeholder="Nombre o usuario">
+      </label>
+      <p class="mensaje-vacio" id="sinAtletas" hidden></p>
+      <div class="cuadros-atletas" id="alumnos"></div>
+    </section>
+    <section id="vistaRutinas" hidden aria-labelledby="tituloBiblioteca">
+      <div class="cabecera-panel">
+        <h3 id="tituloBiblioteca" tabindex="-1">Rutinas guardadas</h3>
+        <button class="btn accion-editor" type="button" id="crearDesdeRutinas">Crear rutina nueva</button>
+      </div>
+      <p class="mensaje-vacio" id="sinRutinas">Todavía no hay rutinas guardadas.</p>
+      <div class="cuadros-atletas" id="listaRutinas"></div>
+    </section>
+  </div>
+  <dialog id="dialogoAtleta" aria-labelledby="modoAlumno">
+    <form id="formAlumno" class="dlg">
+      <h2 id="modoAlumno"></h2>
       <input id="idAlumno" type="hidden">
       <label for="nombreAlumno">Nombre</label>
       <input id="nombreAlumno" maxlength="100" required>
@@ -451,17 +521,33 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <label for="claveAlumno">Clave</label>
       <input id="claveAlumno" type="password" maxlength="128" autocomplete="new-password" required>
       <div id="copiarRutina">
-        <label for="plantilla">Copiar rutina de</label>
+        <label for="plantilla">Rutina inicial</label>
         <select id="plantilla"></select>
       </div>
       <p class="err" id="estadoAlumno" role="alert"></p>
       <div class="row">
-        <button class="btn" type="submit">Guardar</button>
+        <button class="btn" type="submit" id="guardarAlumno">Guardar</button>
         <button class="btn ghost" type="button" id="cancelarAlumno">Cancelar</button>
       </div>
     </form>
-    <div id="alumnos"></div>
-  </div>
+  </dialog>
+  <dialog id="dialogoAsignarRutina" aria-labelledby="tituloAsignarRutina">
+    <form class="dlg" id="formAsignarRutina">
+      <h2 id="tituloAsignarRutina">Asignar rutina</h2>
+      <p id="rutinaAAsignar"></p>
+      <label for="atletaAAsignar">Atleta</label>
+      <select id="atletaAAsignar" required></select>
+      <label class="confirmar-rutina" id="avisoSustituir" hidden>
+        <input type="checkbox" id="confirmarSustituir">
+        Sustituir la rutina actual del atleta.
+      </label>
+      <p id="estadoAsignarRutina" class="err" role="alert"></p>
+      <div class="row">
+        <button id="guardarAsignacion" class="btn" type="submit">Asignar</button>
+        <button id="cancelarAsignacion" class="btn ghost" type="button">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dialogoCuenta" aria-labelledby="tituloCuenta">
     <form class="dlg" id="formCuenta">
       <h2 id="tituloCuenta">Mi cuenta</h2>
@@ -485,6 +571,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <form class="dlg" id="formRutina">
       <h2 id="tituloRutina">Editar rutina</h2>
       <p id="nombreRutina"></p>
+      <div id="grupoNombrePlan" hidden>
+        <label for="nombrePlan">Nombre de la rutina</label>
+        <input id="nombrePlan" maxlength="100">
+      </div>
       <label for="objetivoRutina">Objetivo</label>
       <input id="objetivoRutina" maxlength="180" required>
       <label for="cardioRutina">Cardio (opcional)</label>
@@ -664,11 +754,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   async function entrar(session){
     if(session.role==='coach'){
       usuarioEntrenador=session.username;
-      alumnos=await api('students');
-      renderAlumnos();
+      [alumnos,planes]=await Promise.all([api('students'),api('routine-templates')]);
       $('entrenador').hidden=false;
       document.documentElement.style.overflow='hidden';
-      $('tituloEntrenador').focus();
+      vistaPanel('inicio',true);
       return;
     }
     abrir(session.id,session.profile,session.photo_revision,session.schedule||[]);
@@ -754,7 +843,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
   function volverAlAcceso(){
     zona.hidden=true;$('entrenador').hidden=true;
-    $('alumnos').replaceChildren();$('formAlumno').reset();$('formAlumno').hidden=true;
+    $('alumnos').replaceChildren();$('listaRutinas').replaceChildren();
+    $('formAlumno').reset();altaPendiente=null;borradorAlta=null;planes=[];
     $('avisoEntrenador').textContent='';cargasEntrenamiento=null;
     mostrarFoto(null);$('estadoFoto').textContent='';mostrarHorario([]);
     document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];usuarioEntrenador='';
@@ -774,11 +864,18 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     if(text!==undefined)node.textContent=text;
     return node;
   }
+  function normalizarBusqueda(texto){return texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
   function renderAlumnos(abierto){
     $('alumnos').replaceChildren();
-    alumnos.forEach(function(alumno){
+    var busqueda=normalizarBusqueda($('buscarAtleta').value.trim());
+    var encontrados=alumnos.filter(function(atleta){
+      return normalizarBusqueda(nombreAlumno(atleta)+' '+(atleta.username||'')).includes(busqueda);
+    });
+    $('sinAtletas').hidden=encontrados.length>0;
+    $('sinAtletas').textContent=busqueda?'No hay atletas que coincidan.':'Todavía no hay atletas.';
+    encontrados.forEach(function(alumno){
       var ficha=element('details');
-      ficha.className='ficha';
+      ficha.className='ficha tarjeta-atleta';
       ficha.open=alumno.id===abierto;
       var tituloFicha=element('summary');
       var etiqueta=element('span');
@@ -831,8 +928,93 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       $('alumnos').append(ficha);
     });
   }
+  var planes=[];
+  function vistaPanel(vista,enfocar){
+    $('inicioEntrenador').hidden=vista!=='inicio';
+    $('vistaAtletas').hidden=vista!=='atletas';
+    $('vistaRutinas').hidden=vista!=='rutinas';
+    $('volverPanel').hidden=vista==='inicio';
+    $('entrenador').scrollTop=0;
+    if(enfocar)$({inicio:'tituloEntrenador',atletas:'tituloAtletas',rutinas:'tituloBiblioteca'}[vista]).focus();
+  }
+  $('volverPanel').onclick=function(){vistaPanel('inicio',true);};
+  $('verAtletas').onclick=function(){
+    $('buscarAtleta').value='';
+    renderAlumnos();
+    vistaPanel('atletas',true);
+  };
+  $('buscarAtleta').oninput=function(){renderAlumnos();};
+  $('verRutinas').onclick=function(){renderPlanes();vistaPanel('rutinas',true);};
+  $('crearRutina').onclick=$('crearDesdeRutinas').onclick=function(){editarPlan(null);};
+
+  function renderPlanes(){
+    $('listaRutinas').replaceChildren();
+    $('sinRutinas').hidden=planes.length>0;
+    planes.forEach(function(plan){
+      var tarjeta=element('article');
+      tarjeta.className='ficha tarjeta-plan';
+      var dias=plan.profile.dias;
+      var total=dias.reduce(function(suma,dia){return suma+dia.e.length;},0);
+      var acciones=element('div');
+      acciones.className='acciones-editor';
+      var asignar=botonEditor('Asignar a atleta',function(){elegirAsignacion(plan);});
+      asignar.disabled=!alumnos.length;
+      acciones.append(botonEditor('Editar rutina',function(){editarPlan(plan);}),asignar);
+      tarjeta.append(element('h4',plan.name),element('p',plan.profile.objetivo),
+        element('p',dias.length+(dias.length===1?' día':' días')+' · '+total+(total===1?' ejercicio':' ejercicios')),acciones);
+      $('listaRutinas').append(tarjeta);
+    });
+  }
+
+  var dialogoAsignar=$('dialogoAsignarRutina'),planAsignado=null;
+  var guardandoAsignacion=false;
+  function atletaSeleccionado(){
+    return alumnos.find(function(atleta){return atleta.id===$('atletaAAsignar').value;});
+  }
+  function confirmarAsignacion(){
+    var atleta=atletaSeleccionado();
+    var reemplaza=!!atleta?.profile.dias.length;
+    $('avisoSustituir').hidden=!reemplaza;
+    $('confirmarSustituir').required=reemplaza;
+    $('confirmarSustituir').checked=false;
+  }
+  function elegirAsignacion(plan){
+    planAsignado=plan;
+    $('formAsignarRutina').reset();
+    $('rutinaAAsignar').textContent=plan.name;
+    $('atletaAAsignar').replaceChildren(new Option('Selecciona un atleta',''));
+    alumnos.forEach(function(atleta){$('atletaAAsignar').append(new Option(nombreAlumno(atleta),atleta.id));});
+    confirmarAsignacion();
+    $('estadoAsignarRutina').textContent='';
+    dialogoAsignar.showModal();
+  }
+  $('atletaAAsignar').onchange=confirmarAsignacion;
+  $('cancelarAsignacion').onclick=function(){dialogoAsignar.close();};
+  dialogoAsignar.addEventListener('cancel',function(e){if(guardandoAsignacion)e.preventDefault();});
+  $('formAsignarRutina').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var atleta=atletaSeleccionado();
+    if(!atleta)return;
+    guardandoAsignacion=true;
+    $('guardarAsignacion').disabled=true;$('cancelarAsignacion').disabled=true;
+    $('estadoAsignarRutina').textContent='';
+    try{
+      atleta.profile=await api('routine',{
+        id:atleta.id,revision:atleta.profile.revisionRutina||null,
+        templateId:planAsignado.id,templateRevision:planAsignado.profile.revisionRutina,
+        replace:$('confirmarSustituir').checked
+      });
+      dialogoAsignar.close();
+      $('avisoEntrenador').textContent='Rutina asignada a '+nombreAlumno(atleta)+'.';
+    }catch(error){$('estadoAsignarRutina').textContent=error.message;}
+    finally{
+      guardandoAsignacion=false;
+      $('guardarAsignacion').disabled=false;$('cancelarAsignacion').disabled=false;
+    }
+  });
+
   var cuenta = $('dialogoCuenta'), rutina = $('dialogoRutina');
-  var alumnoRutina = null;
+  var contextoRutina=null;
   var semana = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
   var ordenSemana = [1,2,3,4,5,6,0];
 
@@ -1136,14 +1318,28 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       $('guardarHorario').disabled=false;$('cerrarHorario').disabled=false;
     }
   });
-  function mostrarEditor(alumno){
-    alumnoRutina=alumno;
-    $('nombreRutina').textContent=nombreAlumno(alumno);
-    $('objetivoRutina').value=alumno.profile.objetivo;
-    $('cardioRutina').value=alumno.profile.cardio||'';
+  function mostrarEditor(atleta){
+    abrirEditor('atleta',atleta,atleta.profile,nombreAlumno(atleta));
+  }
+  function editarPlan(plan){
+    abrirEditor('biblioteca',plan,plan?plan.profile:{dias:[]},'');
+  }
+  function abrirEditor(modo,registro,perfilRutina,etiqueta){
+    contextoRutina={modo:modo,registro:registro};
+    var plan=modo==='biblioteca';
+    var nuevoPlan=plan&&!registro;
+    $('tituloRutina').textContent=modo==='alta'||nuevoPlan?'Crear rutina nueva':'Editar rutina';
+    $('nombreRutina').textContent=etiqueta;
+    $('grupoNombrePlan').hidden=!plan;
+    $('nombrePlan').required=plan;
+    $('nombrePlan').value=plan&&registro?registro.name:'';
+    $('objetivoRutina').value=perfilRutina.objetivo||'';
+    $('cardioRutina').value=perfilRutina.cardio||'';
+    $('formRutina').querySelector('[type=submit]').textContent=modo==='alta'?'Guardar atleta y rutina':'Guardar rutina';
+    $('cancelarRutina').textContent=modo==='alta'?'Volver a datos del atleta':'Cancelar';
     $('estadoRutina').textContent='';
     $('diasRutina').replaceChildren();
-    alumno.profile.dias.forEach(function(dia){agregarDia(dia);});
+    perfilRutina.dias.forEach(function(dia){agregarDia(dia,modo!=='alta');});
     actualizarDias();
     rutina.showModal();
   }
@@ -1152,7 +1348,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('nuevoDia').disabled=total>=7;
     $('vacioRutina').hidden=total>0;
   }
-  function agregarDia(dia){
+  function agregarDia(dia,idsExistentes=false){
     var bloque=element('details');
     bloque.className='ficha dia-editor';
     var titulo=element('summary');
@@ -1185,7 +1381,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     }));
     bloque.append(titulo,diaSemana.campo,nombre.campo,resumen.campo,video.campo,element('h4','Ejercicios'),ejercicios,acciones);
     $('diasRutina').append(bloque);
-    dia.e.forEach(function(ejercicio,i){agregarEjercicio(ejercicios,ejercicio,nuevo,idEjercicio(dia,i));});
+    dia.e.forEach(function(ejercicio,i){agregarEjercicio(ejercicios,ejercicio,nuevo,idsExistentes?idEjercicio(dia,i):null);});
     return {bloque:bloque,nombre:nombre.input};
   }
   function agregarEjercicio(lista,datos,botonNuevo,id){
@@ -1243,16 +1439,20 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   };
   $('cancelarRutina').onclick=function(){rutina.close();};
   rutina.addEventListener('close',function(){
+    if(altaPendiente){
+      borradorAlta=leerRutina();
+      altaPendiente=null;
+      dialogoAtleta.showModal();
+    }
     $('formRutina').reset();
     $('diasRutina').replaceChildren();
-    alumnoRutina=null;
+    contextoRutina=null;
   });
   $('formRutina').addEventListener('invalid',function(e){
     var dia=e.target.closest('.dia-editor');
     if(dia)dia.open=true;
   },true);
-  $('formRutina').addEventListener('submit',async function(e){
-    e.preventDefault();
+  function leerRutina(){
     var dias=Array.from($('diasRutina').children,function(dia){
       var valor=function(nombre){return dia.querySelector('[name="'+nombre+'"]').value;};
       return {
@@ -1260,67 +1460,133 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         idsEjercicios:Array.from(dia.querySelectorAll('.ejercicio-editor'),function(ex){return ex.dataset.idEjercicio||null;}),
         e:Array.from(dia.querySelectorAll('.ejercicio-editor'),function(ex){
           var dato=function(nombre){return ex.querySelector('[name="'+nombre+'"]').value;};
-          return [dato('ejercicio'),dato('nota'),Number(dato('series')),dato('reps'),dato('descanso')];
+          var series=dato('series');
+          return [dato('ejercicio'),dato('nota'),series===''?'':Number(series),dato('reps'),dato('descanso')];
         })
       };
     });
+    return {objetivo:$('objetivoRutina').value,cardio:$('cardioRutina').value,dias:dias};
+  }
+  $('formRutina').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var datos=leerRutina();
+    var modo=contextoRutina.modo,registro=contextoRutina.registro;
+    if(modo!=='atleta'&&!datos.dias.length){
+      $('estadoRutina').textContent='Añade al menos un día con ejercicios.';
+      $('nuevoDia').focus();
+      return;
+    }
     var guardar=this.querySelector('[type=submit]');
     guardar.disabled=true;$('cancelarRutina').disabled=true;
     $('estadoRutina').textContent='';
     try{
-      var alumno=alumnoRutina;
-      alumno.profile=await api('routine',{
-        id:alumno.id,revision:alumno.profile.revisionRutina||null,
-        objetivo:$('objetivoRutina').value,cardio:$('cardioRutina').value,dias:dias
-      });
-      rutina.close();
-      renderAlumnos(alumno.id);
-      $('avisoEntrenador').textContent='Rutina de '+nombreAlumno(alumno)+' guardada.';
+      if(modo==='alta'){
+        var cuentaNueva=altaPendiente;
+        alumnos=await api('students',{...cuentaNueva,routine:datos});
+        altaPendiente=null;borradorAlta=null;$('formAlumno').reset();
+        rutina.close();
+        mostrarCuentaGuardada(cuentaNueva,'Atleta y rutina guardados.');
+        return;
+      }
+      var payload={...datos,id:registro?.id||null,revision:registro?.profile.revisionRutina||null};
+      if(modo==='biblioteca'){
+        planes=await api('routine-templates',{...payload,name:$('nombrePlan').value});
+        rutina.close();
+        renderPlanes();vistaPanel('rutinas',true);
+        $('avisoEntrenador').textContent='Rutina guardada en la biblioteca.';
+      }else{
+        registro.profile=await api('routine',payload);
+        rutina.close();
+        renderAlumnos(registro.id);
+        $('avisoEntrenador').textContent='Rutina de '+nombreAlumno(registro)+' guardada.';
+      }
     }catch(error){
       $('estadoRutina').textContent=error.message;
-      if(error.status===409){
+      if(error.status===409&&modo!=='alta'){
         try{
-          alumnos=await api('students');
-          renderAlumnos(alumnoRutina.id);
-        }catch(refreshError){
-          $('estadoRutina').textContent+=' '+refreshError.message;
-        }
+          if(modo==='biblioteca'){planes=await api('routine-templates');renderPlanes();}
+          else{alumnos=await api('students');renderAlumnos(registro.id);}
+        }catch(refreshError){$('estadoRutina').textContent+=' '+refreshError.message;}
       }
     }finally{guardar.disabled=false;$('cancelarRutina').disabled=false;}
   });
+  var dialogoAtleta=$('dialogoAtleta'),altaPendiente=null,borradorAlta=null;
   function editarAlumno(alumno){
     var form=$('formAlumno');
-    form.reset();form.hidden=false;
+    form.reset();borradorAlta=null;
     $('modoAlumno').textContent=alumno?'Editar cuenta':'Añadir atleta';
     $('idAlumno').value=alumno?alumno.id:'';
     $('nombreAlumno').value=alumno?alumno.profile.corto:'';
     $('usuarioAlumno').value=alumno?alumno.username||'':'';
     $('claveAlumno').value=alumno?alumno.password||'':'';
     $('copiarRutina').hidden=!!alumno;
-    $('plantilla').replaceChildren(new Option('Sin rutina',''));
-    alumnos.filter(function(a){return a.profile.dias.length;}).forEach(function(a){
-      $('plantilla').append(new Option(a.profile.corto,a.id));
-    });
+    var lista=$('plantilla');
+    lista.replaceChildren(new Option('Asignar más tarde',''),new Option('Crear rutina desde cero','nueva'));
+    if(planes.length){
+      var guardadas=element('optgroup');
+      guardadas.label='Rutinas guardadas';
+      planes.forEach(function(plan){guardadas.append(new Option(plan.name,'plan:'+plan.id));});
+      lista.append(guardadas);
+    }
+    var conRutina=alumnos.filter(function(atleta){return atleta.profile.dias.length;});
+    if(conRutina.length){
+      var copiar=element('optgroup');
+      copiar.label='Copiar de otro atleta';
+      conRutina.forEach(function(atleta){copiar.append(new Option(nombreAlumno(atleta),'atleta:'+atleta.id));});
+      lista.append(copiar);
+    }
     $('estadoAlumno').textContent='';
-    form.scrollIntoView({block:'start'});$('nombreAlumno').focus();
+    actualizarBotonAlta();
+    dialogoAtleta.showModal();
+    $('nombreAlumno').focus();
   }
-  $('nuevoAlumno').onclick=function(){editarAlumno(null);};
-  $('cancelarAlumno').onclick=function(){$('formAlumno').reset();$('formAlumno').hidden=true;};
+  function actualizarBotonAlta(){
+    $('guardarAlumno').textContent=$('idAlumno').value?'Guardar cambios'
+      :($('plantilla').value==='nueva'?'Continuar a la rutina':'Guardar atleta');
+  }
+  $('plantilla').onchange=actualizarBotonAlta;
+  $('nuevoAlumno').onclick=$('anadirDesdeAtletas').onclick=function(){editarAlumno(null);};
+  $('cancelarAlumno').onclick=function(){dialogoAtleta.close();};
+  dialogoAtleta.addEventListener('close',function(){
+    if(!altaPendiente&&!dialogoAtleta.open){$('formAlumno').reset();borradorAlta=null;}
+  });
+  dialogoAtleta.addEventListener('cancel',function(e){if($('guardarAlumno').disabled)e.preventDefault();});
+  function mostrarCuentaGuardada(datos,mensaje){
+    var atleta=alumnos.find(function(a){return a.username===datos.username;});
+    $('buscarAtleta').value='';
+    renderAlumnos(atleta?.id);
+    vistaPanel('atletas',true);
+    $('avisoEntrenador').textContent=mensaje;
+  }
   $('formAlumno').addEventListener('submit',async function(e){
     e.preventDefault();
-    var guardar=this.querySelector('[type=submit]');
-    guardar.disabled=true;
+    var datos={
+      id:$('idAlumno').value,name:$('nombreAlumno').value.trim(),username:$('usuarioAlumno').value.trim(),
+      password:$('claveAlumno').value
+    };
+    var eleccion=$('plantilla').value;
+    $('estadoAlumno').textContent='';
+    if(!datos.id&&eleccion==='nueva'){
+      altaPendiente=datos;
+      dialogoAtleta.close();
+      abrirEditor('alta',null,borradorAlta||{dias:[]},datos.name);
+      return;
+    }
+    if(!datos.id&&eleccion.startsWith('plan:')){
+      var plan=planes.find(function(p){return p.id===eleccion.slice(5);});
+      if(!plan){$('estadoAlumno').textContent='Vuelve a elegir una rutina guardada.';return;}
+      datos.templateId=plan.id;datos.templateRevision=plan.profile.revisionRutina;
+    }
+    if(!datos.id&&eleccion.startsWith('atleta:'))datos.template=eleccion.slice(7);
+    $('guardarAlumno').disabled=true;$('cancelarAlumno').disabled=true;
     try{
-      alumnos=await api('students',{
-        id:$('idAlumno').value,name:$('nombreAlumno').value,username:$('usuarioAlumno').value,
-        password:$('claveAlumno').value,template:$('plantilla').value
-      });
-      renderAlumnos();
-      this.reset();this.hidden=true;
-      $('avisoEntrenador').textContent='Cuenta guardada.';
+      alumnos=await api('students',datos);
+      dialogoAtleta.close();
+      mostrarCuentaGuardada(datos,datos.id?'Cuenta guardada.':'Atleta añadido.');
     }catch(error){$('estadoAlumno').textContent=error.message;}
-    finally{guardar.disabled=false;}
+    finally{$('guardarAlumno').disabled=false;$('cancelarAlumno').disabled=false;}
   });
+
   var dialogoCarga=$('dialogoCarga'),cargasEntrenamiento=null,ejercicioActivo=null;
   var guardandoCarga=false;
   $('verRutina').onclick=async function(){

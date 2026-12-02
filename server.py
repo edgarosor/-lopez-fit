@@ -106,6 +106,9 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS training_schedules (
         account TEXT PRIMARY KEY, slots TEXT NOT NULL, revision TEXT NOT NULL
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS routine_templates (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, profile TEXT NOT NULL
+    )""")
 YEAR = 365 * 86400
 failed_logins = defaultdict(deque)
 
@@ -347,6 +350,11 @@ class Handler(BaseHTTPRequestHandler):
             if not row or row["role"] != "coach":
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.students())
+        if path == "/api/routine-templates":
+            row, _ = self.account()
+            if not row or row["role"] != "coach":
+                return self.reply(403, {"error": "Acceso reservado al entrenador."})
+            return self.reply(200, self.routine_templates())
         if path == "/api/training-schedule":
             row, _ = self.account()
             target = parse_qs(url.query).get("id", [""])[0]
@@ -432,6 +440,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/student-record": self.save_student_record,
             "/api/body-weight": self.save_body_weight,
             "/api/routine": self.save_routine,
+            "/api/routine-templates": self.save_routine_template,
             "/api/training-schedule": self.save_training_schedule,
             "/api/coach-account": lambda values: self.save_coach_account(row, values),
         }
@@ -512,11 +521,56 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(409, {"error": "Ese usuario ya existe."})
         return self.reply(200, {"username": username}, "")
 
+    def routine_templates(self):
+        rows = db.execute("SELECT id, name, profile FROM routine_templates ORDER BY LOWER(name), id").fetchall()
+        return [{"id": row["id"], "name": row["name"], "profile": json.loads(row["profile"])} for row in rows]
+
+    def template_row(self, template_id):
+        if not isinstance(template_id, str) or not re.fullmatch(r"[a-f0-9]{32}", template_id):
+            return None
+        return db.execute("SELECT id, name, profile FROM routine_templates WHERE id=?", (template_id,)).fetchone()
+
+    def save_routine_template(self, data):
+        template_id = data.get("id")
+        existing = self.template_row(template_id)
+        if template_id and not existing:
+            return self.reply(404, {"error": "Rutina guardada no encontrada."})
+        profile = json.loads(existing["profile"]) if existing else {"dias": []}
+        conflict = {"error": "La rutina cambió en otra sesión. Vuelve a abrir el editor."}
+        if data.get("revision") != profile.get("revisionRutina"):
+            return self.reply(409, conflict)
+        try:
+            name = routine_text(data.get("name"), 100, required=True)
+            profile = update_routine(profile, data)
+            if not profile["dias"]:
+                raise ValueError("Añade al menos un día con ejercicios.")
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+        with db.transaction():
+            if existing:
+                saved = db.execute("UPDATE routine_templates SET name=?, profile=? WHERE id=? AND profile=?",
+                                   (name, json.dumps(profile), existing["id"], existing["profile"]))
+                if not saved.rowcount:
+                    return self.reply(409, conflict)
+            else:
+                db.execute("INSERT INTO routine_templates (id,name,profile) VALUES (?,?,?)",
+                           (uuid.uuid4().hex, name, json.dumps(profile)))
+        return self.reply(200, self.routine_templates())
+
+    def apply_routine_template(self, profile, template_id, template_revision=None):
+        template = self.template_row(template_id)
+        if not template:
+            raise ValueError("La rutina guardada ya no está disponible.")
+        source = json.loads(template["profile"])
+        if source.get("revisionRutina") != template_revision:
+            raise ValueError("La rutina guardada cambió. Vuelve a abrir su ficha.")
+        days = [{**day, "idsEjercicios": None, "calentamiento": day.get("calentamiento", "")}
+                for day in source["dias"]]
+        return update_routine(profile, {**source, "dias": days})
+
     def save_routine(self, data):
         account_id = data.get("id")
-        if not isinstance(account_id, str) or not 1 <= len(account_id) <= 64:
-            return self.reply(400, {"error": "Selecciona un atleta."})
-        student = db.execute("SELECT profile FROM accounts WHERE id=? AND role='student'", (account_id,)).fetchone()
+        student = self.student_row(account_id)
         if not student:
             return self.reply(404, {"error": "Atleta no encontrado."})
         profile = json.loads(student["profile"])
@@ -524,7 +578,12 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("revision") != profile.get("revisionRutina"):
             return self.reply(409, conflict)
         try:
-            profile = update_routine(profile, data)
+            if data.get("templateId"):
+                if profile["dias"] and data.get("replace") is not True:
+                    return self.reply(409, {"error": "Confirma que quieres sustituir la rutina actual."})
+                profile = self.apply_routine_template(profile, data["templateId"], data.get("templateRevision"))
+            else:
+                profile = update_routine(profile, data)
         except ValueError as error:
             return self.reply(400, {"error": str(error)})
         with db.transaction():
@@ -755,16 +814,33 @@ class Handler(BaseHTTPRequestHandler):
         if account_id and not existing:
             return self.reply(404, {"error": "Atleta no encontrado."})
         profile = json.loads(existing["profile"]) if existing else {"objetivo": "Rutina pendiente", "dias": []}
-        if not existing and data.get("template"):
-            source = db.execute("SELECT profile FROM accounts WHERE id=? AND role='student'", (str(data["template"]),)).fetchone()
-            if source:
-                profile = json.loads(source["profile"])
+        if not existing:
+            try:
+                if data.get("routine") is not None:
+                    if not isinstance(data["routine"], dict):
+                        raise ValueError("Revisa los datos de la rutina.")
+                    profile = update_routine(profile, data["routine"])
+                    if not profile["dias"]:
+                        raise ValueError("Añade al menos un día con ejercicios.")
+                elif data.get("templateId"):
+                    profile = self.apply_routine_template(profile, data["templateId"], data.get("templateRevision"))
+                elif data.get("template"):
+                    source = self.student_row(data["template"])
+                    if not source:
+                        raise ValueError("El atleta elegido ya no está disponible.")
+                    profile = json.loads(source["profile"])
+            except ValueError as error:
+                return self.reply(400, {"error": str(error)})
         profile["corto"] = name
         try:
             with db.transaction():
                 if existing:
-                    db.execute("UPDATE accounts SET username=?,secret=?,verifier=?,legacy=NULL,profile=? WHERE id=?",
-                               (username,*credentials(password),json.dumps(profile),account_id))
+                    saved = db.execute("""UPDATE accounts SET username=?,secret=?,verifier=?,legacy=NULL,profile=?
+                                          WHERE id=? AND profile=? AND COALESCE(verifier,'')=? AND COALESCE(username,'')=?""",
+                                       (username,*credentials(password),json.dumps(profile),account_id,
+                                        existing["profile"],existing["verifier"] or "",existing["username"] or ""))
+                    if not saved.rowcount:
+                        return self.reply(409, {"error": "La cuenta cambió en otra sesión. Vuelve a abrir su ficha."})
                     db.execute("DELETE FROM sessions WHERE account=?", (account_id,))
                 else:
                     db.execute("INSERT INTO accounts VALUES (?,?,?,?,?,?,?)",
