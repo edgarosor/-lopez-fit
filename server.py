@@ -7,10 +7,13 @@ import secrets
 import sqlite3
 import time
 import uuid
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from cryptography.fernet import Fernet
 
@@ -77,6 +80,21 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY, account TEXT NOT NULL, expires BIGINT NOT NULL
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS student_details (
+        account TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL,
+        phone TEXT NOT NULL, height INTEGER
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS body_weights (
+        account TEXT NOT NULL, monday TEXT NOT NULL, weight INTEGER NOT NULL,
+        PRIMARY KEY (account, monday)
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS exercise_loads (
+        account TEXT NOT NULL, exercise TEXT NOT NULL, training_date TEXT NOT NULL,
+        name TEXT NOT NULL, weekday INTEGER NOT NULL, weight INTEGER,
+        PRIMARY KEY (account, exercise, training_date)
+    )""")
+    db.execute("""CREATE INDEX IF NOT EXISTS exercise_loads_history
+                  ON exercise_loads (account, training_date DESC, exercise)""")
 YEAR = 365 * 86400
 failed_logins = defaultdict(deque)
 
@@ -120,6 +138,40 @@ def routine_text(value, limit, required=False):
     return value
 
 
+MADRID = ZoneInfo("Europe/Madrid")
+HISTORY_PAGE_SIZE = 50
+
+
+def today():
+    return datetime.now(MADRID).date()
+
+
+def monday_for(day):
+    return day - timedelta(days=day.weekday())
+
+
+def numeric_measurement(value, minimum, maximum, optional=False):
+    if optional and value in (None, ""):
+        return None
+    if not isinstance(value, (str, int, float)) or len(str(value)) > 20:
+        raise ValueError(f"Introduce un valor entre {minimum} y {maximum}, con hasta dos decimales.")
+    try:
+        number = Decimal(str(value).strip().replace(",", "."))
+        if number.is_finite() and minimum <= number <= maximum and number == number.quantize(Decimal("0.01")):
+            return int(number * 100)
+    except InvalidOperation:
+        pass
+    raise ValueError(f"Introduce un valor entre {minimum} y {maximum}, con hasta dos decimales.")
+
+
+def measurement(value):
+    return None if value is None else value / 100
+
+
+def exercise_ids(day):
+    return day.get("idsEjercicios") or [f"inicial-{day['w']}-{index}" for index in range(len(day["e"]))]
+
+
 def update_routine(profile, data):
     objective = routine_text(data.get("objetivo"), 180, required=True)
     cardio = routine_text(data.get("cardio"), 500)
@@ -127,10 +179,12 @@ def update_routine(profile, data):
     if not isinstance(days, list) or len(days) > 7:
         raise ValueError("Puedes añadir hasta siete días.")
 
-    previous = {d["w"]: (i, d) for i, d in enumerate(profile["dias"])}
+    previous = {d["w"]: d for d in profile["dias"]}
+    previous_ids = {exercise_id for day in profile["dias"] for exercise_id in exercise_ids(day)}
+    assigned_ids = set()
     seen = set()
     updated = []
-    for index, day in enumerate(days):
+    for day in days:
         if not isinstance(day, dict):
             raise ValueError("Revisa los días de la rutina.")
         weekday = day.get("w")
@@ -165,11 +219,25 @@ def update_routine(profile, data):
         item = {"w": weekday, "n": name, "c": name[:3], "t": title, "s": summary, "e": entries}
         if warmup:
             item["calentamiento"] = warmup
-        old_index, old = previous.get(weekday, (-1, {}))
-        if old.get("e") != entries or (old_index != index and not old.get("progreso")):
-            item["progreso"] = uuid.uuid4().hex
-        elif old.get("progreso"):
-            item["progreso"] = old["progreso"]
+        old = previous.get(weekday)
+        requested_ids = day.get("idsEjercicios")
+        if requested_ids is None:
+            old_ids = exercise_ids(old) if old else []
+            requested_ids = [old_ids[i] if i < len(old_ids) and entry == old["e"][i] else None
+                             for i, entry in enumerate(entries)]
+        if not isinstance(requested_ids, list) or len(requested_ids) != len(entries):
+            raise ValueError("Revisa los ejercicios de la rutina.")
+        item["idsEjercicios"] = []
+        for requested_id in requested_ids:
+            if requested_id is None:
+                exercise_id = uuid.uuid4().hex
+            elif (isinstance(requested_id, str) and requested_id in previous_ids
+                  and requested_id not in assigned_ids):
+                exercise_id = requested_id
+            else:
+                raise ValueError("Vuelve a abrir la rutina antes de guardar sus ejercicios.")
+            assigned_ids.add(exercise_id)
+            item["idsEjercicios"].append(exercise_id)
         updated.append(item)
     return {**profile, "objetivo": objective, "cardio": cardio, "dias": updated,
             "revisionRutina": uuid.uuid4().hex}
@@ -232,16 +300,23 @@ class Handler(BaseHTTPRequestHandler):
                 "profile": json.loads(row["profile"]) if row["profile"] else None}
 
     def students(self):
-        rows = db.execute("SELECT * FROM accounts WHERE role='student' ORDER BY id").fetchall()
+        week = monday_for(today()).isoformat()
+        rows = db.execute("""SELECT accounts.*, student_details.full_name, body_weights.weight AS weekly_weight
+                             FROM accounts
+                             LEFT JOIN student_details ON student_details.account=accounts.id
+                             LEFT JOIN body_weights ON body_weights.account=accounts.id AND body_weights.monday=?
+                             WHERE role='student' ORDER BY id""", (week,)).fetchall()
         students = [
-            {**self.current(row), "username": row["username"],
+            {**self.current(row), "full_name": row["full_name"],
+             "weekly_weight": measurement(row["weekly_weight"]),
              "password": cipher.decrypt(row["secret"]).decode() if row["secret"] else None}
             for row in rows
         ]
-        return sorted(students, key=lambda student: student["profile"]["corto"].casefold())
+        return sorted(students, key=lambda student: (student["full_name"] or student["profile"]["corto"]).casefold())
 
     def do_GET(self):
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
         if path == "/api/session":
             row, _ = self.account()
             return self.reply(200, self.current(row) if row else None)
@@ -250,6 +325,26 @@ class Handler(BaseHTTPRequestHandler):
             if not row or row["role"] != "coach":
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.students())
+        if path in {"/api/student-record", "/api/student-history", "/api/training-loads"}:
+            row, _ = self.account()
+            required_role = "student" if path == "/api/training-loads" else "coach"
+            if not row or row["role"] != required_role:
+                return self.reply(403, {"error": "Tu cuenta no tiene acceso a estos datos."})
+            if path == "/api/training-loads":
+                return self.reply(200, self.training_loads(row))
+            query = parse_qs(url.query)
+            account = query.get("id", [""])[0]
+            if not self.student_row(account):
+                return self.reply(404, {"error": "Alumno no encontrado."})
+            if path == "/api/student-record":
+                return self.reply(200, self.student_record(account))
+            try:
+                offset = int(query.get("offset", ["0"])[0])
+                if not 0 <= offset <= 2_147_483_647:
+                    raise ValueError
+            except ValueError:
+                return self.reply(400, {"error": "Página de historial inválida."})
+            return self.reply(200, self.student_history(account, offset))
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -286,8 +381,14 @@ class Handler(BaseHTTPRequestHandler):
             with db.transaction():
                 db.execute("DELETE FROM sessions WHERE token=?", (digest,))
             return self.reply(200, {}, "")
+        if path == "/api/training-load":
+            if not row or row["role"] != "student":
+                return self.reply(403, {"error": "Solo el alumno puede registrar sus ejercicios."})
+            return self.save_training_load(row, data)
         coach_actions = {
             "/api/students": self.save_student,
+            "/api/student-record": self.save_student_record,
+            "/api/body-weight": self.save_body_weight,
             "/api/routine": self.save_routine,
             "/api/coach-account": lambda values: self.save_coach_account(row, values),
         }
@@ -389,6 +490,125 @@ class Handler(BaseHTTPRequestHandler):
         if updated.rowcount == 0:
             return self.reply(409, conflict)
         return self.reply(200, profile)
+
+    def student_row(self, account):
+        if not isinstance(account, str) or not 1 <= len(account) <= 64 or "\x00" in account:
+            return None
+        return db.execute("SELECT id, profile FROM accounts WHERE id=? AND role='student'", (account,)).fetchone()
+
+    def student_record(self, account):
+        details = db.execute("SELECT full_name, email, phone, height FROM student_details WHERE account=?",
+                             (account,)).fetchone()
+        weights = db.execute("SELECT monday, weight FROM body_weights WHERE account=? ORDER BY monday DESC",
+                             (account,)).fetchall()
+        current_date = today()
+        return {
+            "details": {**dict(details), "height": measurement(details["height"])} if details else None,
+            "weights": [{"monday": item["monday"], "kg": measurement(item["weight"])} for item in weights],
+            "week": monday_for(current_date).isoformat(),
+            "today": current_date.isoformat(),
+        }
+
+    def save_student_record(self, data):
+        account = data.get("id")
+        if not self.student_row(account):
+            return self.reply(404, {"error": "Alumno no encontrado."})
+        fields = {}
+        for name, limit in (("full_name", 150), ("email", 254), ("phone", 40)):
+            value = data.get(name, "")
+            if not isinstance(value, str) or len(value) > limit or any(ord(char) < 32 for char in value):
+                return self.reply(400, {"error": "Revisa el nombre, el correo y el teléfono."})
+            fields[name] = value.strip()
+        if not fields["full_name"]:
+            return self.reply(400, {"error": "Introduce el nombre completo."})
+        if fields["email"] and ("@" not in fields["email"] or any(c.isspace() for c in fields["email"])):
+            return self.reply(400, {"error": "Introduce un correo electrónico válido."})
+        try:
+            height = numeric_measurement(data.get("height"), 30, 300, optional=True)
+        except ValueError as error:
+            return self.reply(400, {"error": f"Estatura en cm. {error}"})
+        with db.transaction():
+            db.execute("""INSERT INTO student_details (account, full_name, email, phone, height)
+                          VALUES (?,?,?,?,?) ON CONFLICT (account) DO UPDATE SET
+                          full_name=excluded.full_name, email=excluded.email,
+                          phone=excluded.phone, height=excluded.height""",
+                       (account, fields["full_name"], fields["email"], fields["phone"], height))
+        return self.reply(200, self.student_record(account))
+
+    def save_body_weight(self, data):
+        account = data.get("id")
+        if not self.student_row(account):
+            return self.reply(404, {"error": "Alumno no encontrado."})
+        try:
+            monday = date.fromisoformat(data.get("monday", ""))
+            if monday.weekday() != 0 or monday > today():
+                raise ValueError
+        except (TypeError, ValueError):
+            return self.reply(400, {"error": "Elige un lunes de esta semana o de una semana anterior."})
+        try:
+            kg = numeric_measurement(data.get("kg"), 1, 1000)
+        except ValueError as error:
+            return self.reply(400, {"error": f"Peso corporal en kg. {error}"})
+        with db.transaction():
+            db.execute("""INSERT INTO body_weights (account, monday, weight) VALUES (?,?,?)
+                          ON CONFLICT (account, monday) DO UPDATE SET weight=excluded.weight""",
+                       (account, monday.isoformat(), kg))
+        return self.reply(200, self.student_record(account))
+
+    def student_history(self, account, offset):
+        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight FROM exercise_loads
+                             WHERE account=? ORDER BY training_date DESC, exercise LIMIT ? OFFSET ?""",
+                          (account, HISTORY_PAGE_SIZE + 1, offset)).fetchall()
+        return {
+            "loads": [{**dict(row), "weight": measurement(row["weight"])} for row in rows[:HISTORY_PAGE_SIZE]],
+            "next": offset + HISTORY_PAGE_SIZE if len(rows) > HISTORY_PAGE_SIZE else None,
+        }
+
+    def training_loads(self, student, training_date=None):
+        day = training_date or today().isoformat()
+        loads = db.execute("""SELECT exercise, training_date, weight FROM exercise_loads
+                             WHERE account=? AND training_date=?
+                             UNION ALL
+                             SELECT exercise, training_date, weight FROM (
+                                 SELECT exercise, training_date, weight, ROW_NUMBER() OVER (
+                                     PARTITION BY exercise ORDER BY training_date DESC
+                                 ) AS rank_in_history
+                                 FROM exercise_loads WHERE account=? AND training_date<?
+                             ) AS previous WHERE rank_in_history=1""",
+                           (student["id"], day, student["id"], day)).fetchall()
+        current, previous = {}, {}
+        for row in loads:
+            target = current if row["training_date"] == day else previous
+            target[row["exercise"]] = {"date": row["training_date"], "kg": measurement(row["weight"])}
+        return {"date": day, "current": current, "previous": previous}
+
+    def save_training_load(self, student, data):
+        training_date = today().isoformat()
+        if data.get("date") != training_date:
+            return self.reply(409, {"error": "Ha cambiado la fecha. Vuelve a abrir la rutina."})
+        exercise = data.get("exercise")
+        match = next(((day, entry) for day in json.loads(student["profile"])["dias"]
+                      for exercise_id, entry in zip(exercise_ids(day), day["e"]) if exercise_id == exercise), None)
+        if not match:
+            return self.reply(404, {"error": "El ejercicio cambió. Vuelve a abrir la rutina."})
+        done = data.get("done")
+        if type(done) is not bool:
+            return self.reply(400, {"error": "Confirma si completaste el ejercicio."})
+        try:
+            kg = numeric_measurement(data.get("kg"), 0, 10000, optional=True) if done else None
+        except ValueError as error:
+            return self.reply(400, {"error": f"Carga en kg. {error}"})
+        day, entry = match
+        with db.transaction():
+            if done:
+                db.execute("""INSERT INTO exercise_loads (account, exercise, training_date, name, weekday, weight)
+                              VALUES (?,?,?,?,?,?) ON CONFLICT (account, exercise, training_date)
+                              DO UPDATE SET name=excluded.name, weekday=excluded.weekday, weight=excluded.weight""",
+                           (student["id"], exercise, training_date, entry[0], day["w"], kg))
+            else:
+                db.execute("DELETE FROM exercise_loads WHERE account=? AND exercise=? AND training_date=?",
+                           (student["id"], exercise, training_date))
+        return self.reply(200, self.training_loads(student, training_date))
 
     def save_student(self, data):
         username = str(data.get("username","")).strip()
