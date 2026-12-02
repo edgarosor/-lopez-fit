@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 import time
 import uuid
 from datetime import date, datetime, timedelta
@@ -29,7 +30,10 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 PUSH_URL = os.environ.get("PUSH_GATEWAY_URL", "").rstrip("/")
 PUSH_TOKEN = os.environ.get("PUSH_GATEWAY_TOKEN", "")
 PUSH_KEY = os.environ.get("PUSH_VAPID_PUBLIC_KEY", "")
-PUSH_CONFIGURED = bool(PUSH_URL and PUSH_TOKEN and PUSH_KEY)
+PUSH_CONFIGURED = (
+    os.environ.get("LOPEZ_FIT_NOTIFICATIONS", "").lower() == "on"
+    and bool(PUSH_URL and PUSH_TOKEN and PUSH_KEY)
+)
 
 os.umask(0o077)
 
@@ -334,6 +338,34 @@ def push_gateway(action, account, **fields):
                 raise PushUnavailable("No se pudieron sincronizar las notificaciones. Inténtalo de nuevo.")
     except (URLError, OSError, ValueError):
         raise PushUnavailable("No se pudieron sincronizar las notificaciones. Inténtalo de nuevo.") from None
+
+
+def pause_existing_notifications():
+    if PUSH_CONFIGURED or not PUSH_URL or not PUSH_TOKEN:
+        return
+
+    accounts = [row["account"] for row in db.execute("SELECT DISTINCT account FROM notification_devices")]
+    db.close()
+    if not accounts:
+        return
+
+    def pause():
+        pending = accounts
+        for delay in (0, 3, 10):
+            if delay:
+                time.sleep(delay)
+            failed = []
+            for account in pending:
+                try:
+                    push_gateway("enable", account, enabled=False)
+                except PushUnavailable:
+                    failed.append(account)
+            if not failed:
+                return
+            pending = failed
+        print(f"No se pudieron pausar los avisos de {len(pending)} cuentas.", flush=True)
+
+    threading.Thread(target=pause, daemon=True).start()
 
 
 def read_push_subscription(value):
@@ -895,6 +927,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(403, {"error": "Tu sesión ya no está activa."})
                 if action == "subscribe":
                     device, subscription = read_push_subscription(data.get("subscription"))
+                    push_gateway("enable", account, enabled=True)
                     push_gateway("subscribe", account, device=device, subscription=subscription,
                                  slots=self.training_schedule(account)["slots"])
                     db.execute("""INSERT INTO notification_devices (account, device, session_token)
@@ -916,7 +949,7 @@ class Handler(BaseHTTPRequestHandler):
                     delay = data.get("delay", 0)
                     if not isinstance(timer, str) or not re.fullmatch(r"[a-f0-9-]{36}", timer):
                         return self.reply(400, {"error": "Temporizador inválido."})
-                    if action == "rest" and (type(delay) is not int or not 1 <= delay <= 90_000):
+                    if action == "rest" and (type(delay) is not int or not 1 <= delay <= 105_000):
                         return self.reply(400, {"error": "Tiempo de descanso inválido."})
                     push_gateway(action, account, device=device, timer=timer, delay=delay)
                 else:
@@ -1249,4 +1282,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    pause_existing_notifications()
     HTTPServer((os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", "3000"))), Handler).serve_forever()
