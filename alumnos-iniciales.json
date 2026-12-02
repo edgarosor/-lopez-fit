@@ -1,0 +1,635 @@
+[
+  {
+    "id": "edgar",
+    "legacy": "4597164513047316",
+    "profile": {
+      "corto": "Edgar",
+      "objetivo": "Recomposición corporal",
+      "dias": [
+        {
+          "c": "Lun",
+          "n": "Lunes",
+          "t": "Empujes",
+          "s": "Pecho, hombro y tríceps",
+          "w": 1,
+          "e": [
+            [
+              "Press inclinado con mancuernas",
+              "Banco a 45°",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Aperturas con mancuernas",
+              "Banco a 45°",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Press militar en multipower",
+              "Banco a 70°",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Elevaciones laterales con mancuernas",
+              "",
+              3,
+              "11–14",
+              "1:45"
+            ],
+            [
+              "Extensión de tríceps en polea",
+              "Con barra recta",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Press francés con barra Z",
+              "",
+              2,
+              "6–8",
+              "1:00"
+            ]
+          ]
+        },
+        {
+          "c": "Mar",
+          "n": "Martes",
+          "t": "Pull",
+          "s": "Espalda y bíceps",
+          "w": 2,
+          "e": [
+            [
+              "Jalón al pecho",
+              "Agarre abierto prono",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Remo en polea",
+              "Agarre cerrado",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Remo con barra",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Pullover en polea alta",
+              "Con cuerda",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Curl de bíceps con mancuernas",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ]
+          ]
+        },
+        {
+          "c": "Jue",
+          "n": "Jueves",
+          "t": "Piernas",
+          "s": "Piernas y abdomen",
+          "w": 4,
+          "e": [
+            [
+              "Sentadilla sumo con mancuerna",
+              "",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Peso muerto rumano con barra",
+              "",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Sentadilla normal con mancuerna",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Búlgaras con mancuerna",
+              "",
+              2,
+              "6–10",
+              "1:45"
+            ],
+            [
+              "Gemelo en multipower",
+              "",
+              3,
+              "10–14",
+              "1:00"
+            ],
+            [
+              "Plancha",
+              "",
+              3,
+              "1 minuto",
+              "1:00"
+            ]
+          ]
+        },
+        {
+          "c": "Vie",
+          "n": "Viernes",
+          "t": "Torso",
+          "s": "Tren superior y abdomen",
+          "w": 5,
+          "e": [
+            [
+              "Press banca plano en multipower",
+              "",
+              3,
+              "8–12",
+              "1:45"
+            ],
+            [
+              "Remo unilateral con mancuerna",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Elevación unilateral en polea",
+              "",
+              3,
+              "10–12",
+              "1:00"
+            ],
+            [
+              "Curl de bíceps con barra Z",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Extensión de tríceps en polea",
+              "Con cuerda",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Elevaciones de rodillas sentado",
+              "",
+              3,
+              "Al fallo",
+              "1:00"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "enrique",
+    "legacy": "6121131308224135",
+    "profile": {
+      "corto": "Enrique",
+      "objetivo": "Ganancia de masa muscular",
+      "dias": [
+        {
+          "c": "Lun",
+          "n": "Lunes",
+          "t": "Empujes",
+          "s": "Pecho, hombro y tríceps",
+          "w": 1,
+          "e": [
+            [
+              "Press inclinado en multipower",
+              "Banco a 30°",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Aperturas con mancuernas",
+              "Banco a 45°",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Press militar con mancuernas",
+              "Banco a 70°",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Elevaciones laterales con mancuernas",
+              "",
+              3,
+              "11–14",
+              "1:45"
+            ],
+            [
+              "Extensión de tríceps en polea",
+              "Con cuerda",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Press francés con mancuernas",
+              "",
+              2,
+              "6–8",
+              "1:00"
+            ]
+          ]
+        },
+        {
+          "c": "Mar",
+          "n": "Martes",
+          "t": "Pull",
+          "s": "Espalda y bíceps",
+          "w": 2,
+          "e": [
+            [
+              "Dominadas con banda elástica",
+              "Agarre neutro",
+              3,
+              "6–8",
+              "1:45"
+            ],
+            [
+              "Remo en polea",
+              "Agarre amplio prono",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Pullover en polea",
+              "Con cuerda",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Remo unilateral con mancuerna",
+              "",
+              2,
+              "6–8",
+              "1:00"
+            ],
+            [
+              "Curl de bíceps con barra Z",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ]
+          ]
+        },
+        {
+          "c": "Jue",
+          "n": "Jueves",
+          "t": "Piernas",
+          "s": "Piernas y abdomen",
+          "w": 4,
+          "e": [
+            [
+              "Sentadilla sumo con mancuerna",
+              "",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Sentadilla en multipower",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Peso muerto rumano con mancuernas",
+              "",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Zancadas con mancuernas",
+              "",
+              2,
+              "15",
+              "1:45"
+            ],
+            [
+              "Gemelo unilateral con mancuerna",
+              "Encima del step",
+              3,
+              "10–14",
+              "1:00"
+            ],
+            [
+              "Crunch en polea",
+              "",
+              3,
+              "10–12",
+              "1:00"
+            ]
+          ]
+        },
+        {
+          "c": "Vie",
+          "n": "Viernes",
+          "t": "Torso",
+          "s": "Tren superior y abdomen",
+          "w": 5,
+          "e": [
+            [
+              "Press banca plano con mancuernas",
+              "",
+              3,
+              "8–12",
+              "1:45"
+            ],
+            [
+              "Remo con barra",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Face pull en polea alta",
+              "",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Curl martillo en polea",
+              "Con cuerda",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Extensión de tríceps en polea",
+              "Con barra recta",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Elevaciones de piernas",
+              "Colgado en la barra",
+              3,
+              "Al fallo",
+              "1:00"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "gines",
+    "legacy": "2835772066129579",
+    "profile": {
+      "corto": "Ginés Guirao",
+      "objetivo": "Plan de entrenamiento semanal",
+      "cardio": "10.000 pasos al día (si puedes)",
+      "dias": [
+        {
+          "c": "Lun",
+          "n": "Lunes",
+          "t": "Empujes",
+          "s": "Pecho, hombro y tríceps",
+          "w": 1,
+          "calentamiento": "https://youtube.com/shorts/ovlIa5-kOws?si=zQd1GO-1JanOynOx",
+          "e": [
+            [
+              "Press banca inclinado con mancuernas",
+              "Banco a 30°",
+              3,
+              "8–10",
+              "1:30"
+            ],
+            [
+              "Cruces de poleas",
+              "",
+              3,
+              "10–12",
+              "1:30"
+            ],
+            [
+              "Elevaciones laterales con mancuernas",
+              "Sentado",
+              3,
+              "10–12",
+              "1:30"
+            ],
+            [
+              "Press militar con mancuernas",
+              "",
+              3,
+              "6–8",
+              "1:30"
+            ],
+            [
+              "Extensión de tríceps en polea",
+              "Con barra recta",
+              3,
+              "10–12",
+              "1:30"
+            ],
+            [
+              "Press francés con mancuernas",
+              "",
+              2,
+              "6–8",
+              "1:30"
+            ]
+          ]
+        },
+        {
+          "c": "Mar",
+          "n": "Martes",
+          "t": "Pull",
+          "s": "Espalda y bíceps",
+          "w": 2,
+          "calentamiento": "https://youtube.com/shorts/ovlIa5-kOws?si=zQd1GO-1JanOynOx",
+          "e": [
+            [
+              "Jalón al pecho",
+              "Agarre prono abierto",
+              3,
+              "6–8",
+              "2:00"
+            ],
+            [
+              "Remo con barra",
+              "",
+              3,
+              "10–12",
+              "1:30"
+            ],
+            [
+              "Jalón al pecho",
+              "Agarre cerrado",
+              3,
+              "8–10",
+              "1:30"
+            ],
+            [
+              "Remo con mancuernas en banco",
+              "",
+              2,
+              "10–12",
+              "1:30"
+            ],
+            [
+              "Curl de bíceps con barra Z",
+              "",
+              2,
+              "6–8",
+              "1:30"
+            ],
+            [
+              "Curl martillo en polea",
+              "",
+              2,
+              "8–10",
+              "1:30"
+            ]
+          ]
+        },
+        {
+          "c": "Jue",
+          "n": "Jueves",
+          "t": "Piernas",
+          "s": "Pierna y abdomen",
+          "w": 4,
+          "calentamiento": "https://youtube.com/shorts/wgCiWKFYWiU?si=1m2O01Ijp6ZMwW1",
+          "e": [
+            [
+              "Sentadilla sumo con mancuerna",
+              "",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Sentadilla en multipower",
+              "",
+              3,
+              "8–10",
+              "1:45"
+            ],
+            [
+              "Peso muerto rumano con barra",
+              "",
+              3,
+              "10–12",
+              "1:45"
+            ],
+            [
+              "Zancadas con mancuernas",
+              "",
+              2,
+              "15",
+              "1:45"
+            ],
+            [
+              "Gemelo unilateral con mancuerna",
+              "Encima del step",
+              3,
+              "10–14",
+              "1:00"
+            ],
+            [
+              "Crunch en polea",
+              "",
+              3,
+              "10–12",
+              "1:00"
+            ]
+          ]
+        },
+        {
+          "c": "Vie",
+          "n": "Viernes",
+          "t": "Torso",
+          "s": "Tren superior",
+          "w": 5,
+          "calentamiento": "https://youtube.com/shorts/ovlIa5-kOws?si=zQd1GO-1JanOynOx",
+          "e": [
+            [
+              "Press inclinado en multipower",
+              "Banco a 60°",
+              3,
+              "8–12",
+              "1:30"
+            ],
+            [
+              "Jalón al pecho",
+              "Agarre abierto prono",
+              3,
+              "8–12",
+              "1:30"
+            ],
+            [
+              "Elevación unilateral en polea",
+              "",
+              3,
+              "10–12",
+              "1:30"
+            ],
+            [
+              "Aperturas con mancuernas",
+              "",
+              2,
+              "8–12",
+              "2:00"
+            ],
+            [
+              "Remo en T en polea",
+              "Agarre prono",
+              3,
+              "8–10",
+              "1:30"
+            ],
+            [
+              "Face pull",
+              "",
+              3,
+              "10–12",
+              "1:30"
+            ]
+          ]
+        }
+      ]
+    }
+  }
+]
