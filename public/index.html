@@ -36,7 +36,7 @@ nav a{text-decoration:none;color:#505764;font-weight:600}
 nav a:hover{color:#0F1115}
 header.top .nav-acciones{display:flex;align-items:center;gap:.5rem}
 header.top .nav-acciones .btn{margin:0;padding:.5rem .85rem;white-space:nowrap}
-.modo-app [data-install-app]{display:none}
+.modo-app [data-install-app],.app-instalada [data-install-app]{display:none}
 @media(max-width:810px){header.top nav a{display:none}}
 @media(max-width:520px){
   :root{--hh:98px}
@@ -192,6 +192,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .guia-app h2{margin-bottom:.55rem}
 .guia-app ol{padding-left:1.35rem;margin:1rem 0 1.25rem}
 .guia-app li+li{margin-top:.55rem}
+#instalacionMac,#instalacionNavegador{margin-bottom:1.25rem}
 #instalarApp{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
 .dialogo-amplio{width:min(94vw,630px)}
 .dialogo-amplio,#dialogoCarga{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
@@ -206,6 +207,30 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg .carga-previa{margin-top:.65rem}
 .desmarcar-carga{margin-top:.8rem}
 #errorEntrenamiento:not(:empty){margin:.75rem 0 0;color:#fff}
+.controles-foto{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin:1rem 0}
+.marco-foto{width:72px;height:72px;display:grid;place-items:center;overflow:hidden;border-radius:50%;border:2px solid #fff;background:#fff;color:var(--accent);font-weight:800;font-size:1.55rem}
+.marco-foto img{width:100%;height:100%;display:block;object-fit:cover}
+.acciones-foto{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.acciones-foto .quitar-foto{border-color:#fff}
+.acciones-foto p{flex-basis:100%;font-size:.875rem;margin:0}
+.acciones-foto p:empty{display:none}
+.nombre-con-foto{display:inline-flex;align-items:center;vertical-align:middle;gap:.55rem}
+.nombre-con-foto img{border-radius:50%;object-fit:cover}
+.tarjeta-horario h3{margin:0}
+.tarjeta-horario #sinHorarioAtleta{margin:0}
+.horario-zona,.dlg .horario-zona{color:var(--muted);font-size:.875rem;margin:.5rem 0 .75rem}
+.horario-lista{list-style:none;padding:0;margin:0}
+.horario-lista li{display:flex;align-items:baseline;justify-content:space-between;gap:.45rem 1rem;flex-wrap:wrap;border-top:1px solid var(--line);padding:.55rem 0}
+.horario-lista span{font-variant-numeric:tabular-nums}
+#camposHorario{border:0;min-width:0;padding:0;margin:.65rem 0 0}
+.horario-etiqueta{font-weight:700}
+.sesion-horario{min-width:0;margin:.6rem 0;padding:.65rem 1rem 1rem;border:1px solid var(--line);border-radius:.7rem;background:var(--surface)}
+.sesion-horario legend{font-weight:700}
+.sesion-horario label{margin:.5rem 0}
+.sesion-horario select{display:block;width:100%;font:inherit;padding:.65rem;border:2px solid var(--line);border-radius:8px;background:#fff;color:#000}
+.sesion-horario input,.sesion-horario select{margin-top:.25rem}
+.horas-horario{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+@media(max-width:390px){.horas-horario{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -299,7 +324,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
           <p>Mi norma: si un ejercicio no te sirve, lo cambio.</p>
         </div>
         <div>
-          <div class="quote"><h3>Zona de clientes</h3><p>Si ya entrenas con López Fit, accede con tu usuario y tu clave para ver tu rutina día a día.</p><button class="btn" data-open-login type="button">Acceder</button></div>
+          <div class="quote"><h3>Zona de atletas</h3><p>Si ya entrenas con López Fit, accede con tu usuario y tu clave para ver tu rutina día a día.</p><button class="btn" data-open-login type="button">Acceder</button></div>
         </div>
       </div>
     </section>
@@ -333,25 +358,51 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <div class="dlg guia-app">
     <img src="./icon-180.png" alt="" width="58" height="58">
     <h2 id="tituloInstalacion">Descargar aplicación</h2>
-    <p>Guarda López Fit en la pantalla de inicio de tu iPhone o iPad.</p>
-    <ol>
-      <li>Abre esta página en <strong>Safari</strong>.</li>
-      <li>Pulsa <strong>Compartir</strong> (el cuadrado con una flecha hacia arriba).</li>
-      <li>Elige <strong>Añadir a pantalla de inicio</strong>. Si aparece <strong>Abrir como app</strong>, déjalo activado.</li>
-      <li>Pulsa <strong>Añadir</strong>. Ya puedes abrir López Fit desde su icono.</li>
-    </ol>
+    <div id="instalacionIOS">
+      <p>Guarda López Fit en la pantalla de inicio de tu iPhone o iPad.</p>
+      <ol>
+        <li>Abre esta página en <strong>Safari</strong>.</li>
+        <li>Pulsa <strong>Compartir</strong> (el cuadrado con una flecha hacia arriba).</li>
+        <li>Elige <strong>Añadir a pantalla de inicio</strong>. Si aparece <strong>Abrir como app</strong>, déjalo activado.</li>
+        <li>Pulsa <strong>Añadir</strong>. Ya puedes abrir López Fit desde su icono.</li>
+      </ol>
+    </div>
+    <div id="instalacionMac" hidden>
+      <p>En Safari para Mac, abre <strong>Archivo → Añadir al Dock</strong> y confirma con <strong>Añadir</strong>.</p>
+    </div>
+    <div id="instalacionNavegador" hidden>
+      <p>Abre el menú de tu navegador y busca <strong>Instalar López Fit</strong> o <strong>Añadir a pantalla de inicio</strong>.</p>
+    </div>
     <button class="btn" type="button" id="cerrarInstalacion">Entendido</button>
   </div>
 </dialog>
-<div id="zona" class="zona" hidden role="dialog" aria-modal="true" aria-label="Zona de clientes">
+<div id="zona" class="zona" hidden role="dialog" aria-modal="true" aria-label="Zona de atletas">
   <div class="zbar"><img id="zlogo" alt="López Fit" width="148" height="34"><button class="btn ghost sm" id="salir" type="button">Cerrar sesión</button></div>
   <div class="zwrap">
     <section class="zhero">
-      <p class="zk">Zona de clientes</p>
+      <p class="zk">Zona de atletas</p>
+      <div class="controles-foto">
+        <div class="marco-foto">
+          <span id="inicialesPerfil" aria-hidden="true"></span>
+          <img id="fotoPerfil" alt="Tu foto de perfil" width="72" height="72" hidden>
+        </div>
+        <div class="acciones-foto">
+          <input type="file" id="archivoFoto" accept="image/*" aria-label="Elegir foto de perfil" hidden>
+          <button class="btn light accion-editor" type="button" id="elegirFoto">Añadir foto de perfil</button>
+          <button class="btn accion-editor quitar-foto" type="button" id="quitarFoto" hidden>Quitar foto</button>
+          <p id="estadoFoto" role="status"></p>
+        </div>
+      </div>
       <h2 id="zhola" tabindex="-1"></h2>
       <div class="zchips"><span id="zobj"></span><span id="zdias"></span></div>
       <button class="btn light" id="verRutina" type="button">Ver rutina</button>
       <p id="errorEntrenamiento" role="alert"></p>
+    </section>
+    <section class="ficha tarjeta-horario" aria-labelledby="tituloHorarioAtleta">
+      <h3 id="tituloHorarioAtleta">Mi horario de entrenamiento</h3>
+      <p class="horario-zona">Horario semanal · Hora de Madrid</p>
+      <p id="sinHorarioAtleta">Tu entrenador todavía no ha asignado un horario.</p>
+      <ul class="horario-lista" id="horarioAtleta"></ul>
     </section>
     <section id="zrutina" class="rise" hidden>
       <div class="tabs" id="tabs" role="tablist" aria-label="Días de la semana"></div>
@@ -387,8 +438,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     </div>
   </div>
   <div class="panel-entrenador">
-    <h2 tabindex="-1" id="tituloEntrenador">Alumnos</h2>
-    <button class="btn" id="nuevoAlumno" type="button">Añadir alumno</button>
+    <h2 tabindex="-1" id="tituloEntrenador">Atletas</h2>
+    <button class="btn" id="nuevoAlumno" type="button">Añadir atleta</button>
     <p id="avisoEntrenador" role="status"></p>
     <form id="formAlumno" class="dlg ficha" hidden>
       <h3 id="modoAlumno"></h3>
@@ -451,7 +502,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   </dialog>
   <dialog id="dialogoFicha" class="dialogo-amplio" aria-labelledby="tituloFicha">
     <div class="dlg">
-      <h2 id="tituloFicha">Ficha del alumno</h2>
+      <h2 id="tituloFicha">Ficha del atleta</h2>
       <p id="avisoFicha" role="status"></p>
       <fieldset id="camposFicha">
         <form id="formFicha">
@@ -498,6 +549,24 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       </div>
     </div>
   </dialog>
+  <dialog id="dialogoHorario" class="dialogo-amplio" aria-labelledby="tituloEditorHorario">
+    <form class="dlg" id="formHorario">
+      <h2 id="tituloEditorHorario">Editar horario</h2>
+      <p id="nombreHorario"></p>
+      <p class="horario-zona">Horario semanal · Hora de Madrid</p>
+      <fieldset id="camposHorario">
+        <legend class="horario-etiqueta">Sesiones</legend>
+        <p id="horarioSinSesiones">Aún no hay sesiones programadas.</p>
+        <div id="sesionesHorario"></div>
+        <button class="btn ghost accion-editor" type="button" id="anadirSesion">Añadir sesión</button>
+      </fieldset>
+      <p class="err" id="estadoHorario" role="alert"></p>
+      <div class="row">
+        <button class="btn" type="submit" id="guardarHorario" disabled>Guardar horario</button>
+        <button class="btn ghost" type="button" id="cerrarHorario">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 </section>
 <script>
 (function(){
@@ -525,9 +594,41 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function $(i){return document.getElementById(i)}
   var modoApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   document.documentElement.classList.toggle('modo-app',modoApp);
-  var instalar=$('instalarApp');
+  var instalar=$('instalarApp'),instalacionPendiente=null;
+  var agente=navigator.userAgent;
+  var esMac=/Macintosh/.test(agente);
+  var esIOS=/iPhone|iPad|iPod/.test(agente)||(esMac&&navigator.maxTouchPoints>1);
+  var esSafariMac=esMac&&!esIOS&&/Version\/.*Safari\//.test(agente);
+  $('instalacionIOS').hidden=!esIOS;
+  $('instalacionMac').hidden=!esSafariMac;
+  $('instalacionNavegador').hidden=esIOS||esSafariMac;
+
+  window.addEventListener('beforeinstallprompt',function(event){
+    event.preventDefault();
+    instalacionPendiente=event;
+  });
+  window.addEventListener('appinstalled',function(){
+    instalacionPendiente=null;
+    document.documentElement.classList.add('app-instalada');
+  });
+
   document.querySelectorAll('[data-install-app]').forEach(function(boton){
-    boton.onclick=function(){instalar.showModal();};
+    boton.onclick=async function(){
+      if(!instalacionPendiente){
+        instalar.showModal();
+        return;
+      }
+      var solicitud=instalacionPendiente;
+      instalacionPendiente=null;
+      boton.disabled=true;
+      try{
+        await solicitud.prompt();
+      }catch(error){
+        instalar.showModal();
+      }finally{
+        boton.disabled=false;
+      }
+    };
   });
   $('cerrarInstalacion').onclick=function(){instalar.close();};
 
@@ -570,10 +671,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       $('tituloEntrenador').focus();
       return;
     }
-    abrir(session.id,session.profile);
+    abrir(session.id,session.profile,session.photo_revision,session.schedule||[]);
   }
-  function abrir(id,c){
+  function abrir(id,c,revisionFoto,schedule){
     user=id;perfil=c;
+    $('inicialesPerfil').textContent=c.corto.trim().split(/\s+/).slice(0,2).map(function(palabra){
+      return Array.from(palabra)[0]||'';
+    }).join('').toUpperCase();
+    $('estadoFoto').textContent='';
+    mostrarFoto(revisionFoto);
+    mostrarHorario(schedule);
     $('zhola').textContent='Hola, '+c.corto;
     $('zobj').textContent='Objetivo: '+c.objetivo;
     $('zdias').textContent=c.dias.length+' días a la semana';
@@ -581,10 +688,75 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('errorEntrenamiento').textContent='';cargasEntrenamiento=null;
     zona.hidden=false;document.documentElement.style.overflow='hidden';zona.scrollTop=0;$('zhola').focus();
   }
+  function urlFoto(id,revision){
+    return './api/profile-photo?id='+encodeURIComponent(id)+'&v='+encodeURIComponent(revision);
+  }
+  function mostrarFoto(revision){
+    var foto=$('fotoPerfil'),iniciales=$('inicialesPerfil');
+    if(revision){
+      foto.src=urlFoto(user,revision);
+    }else{
+      foto.removeAttribute('src');
+    }
+    foto.hidden=!revision;iniciales.hidden=!!revision;
+    $('elegirFoto').textContent=revision?'Cambiar foto':'Añadir foto de perfil';
+    $('quitarFoto').hidden=!revision;
+  }
+  $('fotoPerfil').addEventListener('error',function(){
+    this.hidden=true;$('inicialesPerfil').hidden=false;
+  });
+  async function prepararFoto(archivo){
+    if(archivo.size>25*1024*1024)throw new Error('Elige una imagen de hasta 25 MB.');
+    var ruta=URL.createObjectURL(archivo);
+    try{
+      var imagen=new Image();
+      imagen.src=ruta;
+      await imagen.decode();
+      var lado=Math.min(imagen.naturalWidth,imagen.naturalHeight);
+      if(!lado)throw new Error('La imagen está vacía.');
+      var lienzo=document.createElement('canvas');
+      lienzo.width=512;lienzo.height=512;
+      var contexto=lienzo.getContext('2d');
+      contexto.fillStyle='#fff';
+      contexto.fillRect(0,0,512,512);
+      contexto.drawImage(imagen,(imagen.naturalWidth-lado)/2,(imagen.naturalHeight-lado)/2,lado,lado,0,0,512,512);
+      return lienzo.toDataURL('image/jpeg',.84).split(',')[1];
+    }catch(error){
+      throw new Error('No se pudo abrir la imagen. Prueba con una foto JPG o PNG.');
+    }finally{
+      URL.revokeObjectURL(ruta);
+    }
+  }
+  async function guardarFoto(archivo){
+    var id=user;
+    $('elegirFoto').disabled=true;$('quitarFoto').disabled=true;
+    $('estadoFoto').textContent=archivo?'Guardando foto…':'Quitando foto…';
+    try{
+      var jpeg=archivo?await prepararFoto(archivo):null;
+      if(user!==id)return;
+      var resultado=await api('profile-photo',{jpeg:jpeg});
+      if(user!==id)return;
+      mostrarFoto(resultado.photo_revision);
+      $('estadoFoto').textContent=archivo?'Foto de perfil guardada.':'Foto de perfil eliminada.';
+    }catch(error){
+      if(user===id)$('estadoFoto').textContent=error.message;
+    }finally{
+      $('elegirFoto').disabled=false;$('quitarFoto').disabled=false;
+    }
+  }
+  $('elegirFoto').onclick=function(){$('archivoFoto').click();};
+  $('archivoFoto').onchange=function(){
+    var archivo=this.files[0];
+    this.value='';
+    if(archivo)guardarFoto(archivo);
+  };
+  $('quitarFoto').onclick=function(){guardarFoto(null);};
+
   function volverAlAcceso(){
     zona.hidden=true;$('entrenador').hidden=true;
     $('alumnos').replaceChildren();$('formAlumno').reset();$('formAlumno').hidden=true;
     $('avisoEntrenador').textContent='';cargasEntrenamiento=null;
+    mostrarFoto(null);$('estadoFoto').textContent='';mostrarHorario([]);
     document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];usuarioEntrenador='';
     mostrarAcceso(true);
   }
@@ -608,7 +780,19 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       var ficha=element('details');
       ficha.className='ficha';
       ficha.open=alumno.id===abierto;
-      ficha.append(element('summary',nombreAlumno(alumno)));
+      var tituloFicha=element('summary');
+      var etiqueta=element('span');
+      etiqueta.className='nombre-con-foto';
+      if(alumno.photo_revision){
+        var miniatura=element('img');
+        miniatura.alt='';miniatura.width=32;miniatura.height=32;miniatura.loading='lazy';
+        miniatura.src=urlFoto(alumno.id,alumno.photo_revision);
+        miniatura.onerror=function(){miniatura.remove();};
+        etiqueta.append(miniatura);
+      }
+      etiqueta.append(document.createTextNode(nombreAlumno(alumno)));
+      tituloFicha.append(etiqueta);
+      ficha.append(tituloFicha);
       ficha.append(element('p','Usuario: '+(alumno.username||'Pendiente de recuperar')));
       ficha.append(element('p',alumno.weekly_weight==null?'Peso de esta semana: pendiente'
         :'Peso de esta semana: '+textoCarga(alumno.weekly_weight)));
@@ -622,6 +806,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       acciones.className='acciones-editor';
       acciones.append(editar,
         botonEditor('Ficha y peso',function(){verFicha(alumno);}),
+        botonEditor('Editar horario',function(){editarHorario(alumno);}),
         botonEditor('Editar rutina',function(){mostrarEditor(alumno);}),
         botonEditor('Historial de cargas',function(){verHistorial(alumno);})
       );
@@ -836,6 +1021,121 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     historialActivo=null;
     $('listaHistorial').replaceChildren();
   });
+  var editorHorario=$('dialogoHorario'),atletaHorario=null,revisionHorario=null;
+  var guardandoHorario=false;
+
+  function mostrarHorario(sesiones){
+    var lista=$('horarioAtleta');
+    lista.replaceChildren();
+    $('sinHorarioAtleta').hidden=sesiones.length>0;
+    sesiones.forEach(function(sesion){
+      var fila=element('li');
+      fila.append(element('strong',semana[sesion.weekday]));
+      fila.append(element('span',sesion.start+(sesion.end?' – '+sesion.end:'')));
+      lista.append(fila);
+    });
+  }
+
+  document.addEventListener('visibilitychange',async function(){
+    if(document.visibilityState!=='visible'||!user)return;
+    var atleta=user;
+    try{
+      var horario=await api('training-schedule');
+      if(user===atleta)mostrarHorario(horario.slots);
+    }catch(error){
+      // Keep the last schedule visible if the connection is unavailable.
+    }
+  });
+
+  function actualizarSesiones(){
+    var sesiones=$('sesionesHorario').children;
+    $('horarioSinSesiones').hidden=sesiones.length>0;
+    $('anadirSesion').disabled=sesiones.length>=100;
+    Array.from(sesiones).forEach(function(fila,i){
+      fila.querySelector('legend').textContent='Sesión '+(i+1);
+    });
+  }
+  function agregarSesion(sesion){
+    var fila=element('fieldset');
+    fila.className='sesion-horario';
+    var dia=campoEditor('Día','select','',{name:'diaHorario'});
+    ordenSemana.forEach(function(w){dia.input.add(new Option(semana[w],w));});
+    dia.input.value=sesion.weekday;
+    var inicio=campoEditor('Hora de inicio','input',sesion.start,{name:'inicioHorario',type:'time',required:true});
+    var fin=campoEditor('Hora de fin (opcional)','input',sesion.end,{name:'finHorario',type:'time'});
+    var campos=element('div');
+    campos.className='horas-horario';
+    campos.append(inicio.campo,fin.campo);
+    var quitar=botonEditor('Quitar sesión',function(){
+      fila.remove();
+      actualizarSesiones();
+      $('anadirSesion').focus();
+    });
+    fila.append(element('legend'),dia.campo,campos,quitar);
+    $('sesionesHorario').append(fila);
+    return inicio.input;
+  }
+
+  $('anadirSesion').onclick=function(){
+    var hora=agregarSesion({weekday:1,start:'',end:''});
+    actualizarSesiones();
+    hora.focus();
+  };
+  async function editarHorario(atleta){
+    atletaHorario=atleta;
+    $('nombreHorario').textContent=nombreAlumno(atleta);
+    $('sesionesHorario').replaceChildren();
+    $('horarioSinSesiones').hidden=true;
+    $('camposHorario').disabled=true;
+    $('guardarHorario').disabled=true;
+    $('estadoHorario').textContent='Cargando horario…';
+    editorHorario.showModal();
+    try{
+      var horario=await api('training-schedule?id='+encodeURIComponent(atleta.id));
+      if(!editorHorario.open||atletaHorario!==atleta)return;
+      revisionHorario=horario.revision;
+      horario.slots.forEach(agregarSesion);
+      actualizarSesiones();
+      $('estadoHorario').textContent='';
+      $('camposHorario').disabled=false;
+      $('guardarHorario').disabled=false;
+    }catch(error){
+      if(atletaHorario===atleta)$('estadoHorario').textContent=error.message;
+    }
+  }
+  $('cerrarHorario').onclick=function(){editorHorario.close();};
+  editorHorario.addEventListener('close',function(){
+    atletaHorario=null;
+    $('sesionesHorario').replaceChildren();
+  });
+  editorHorario.addEventListener('cancel',function(e){
+    if(guardandoHorario)e.preventDefault();
+  });
+  $('formHorario').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var atleta=atletaHorario;
+    var sesiones=Array.from($('sesionesHorario').children,function(fila){
+      return {
+        weekday:Number(fila.querySelector('[name=diaHorario]').value),
+        start:fila.querySelector('[name=inicioHorario]').value,
+        end:fila.querySelector('[name=finHorario]').value
+      };
+    });
+    guardandoHorario=true;
+    $('camposHorario').disabled=true;
+    $('guardarHorario').disabled=true;$('cerrarHorario').disabled=true;
+    $('estadoHorario').textContent='';
+    try{
+      await api('training-schedule',{id:atleta.id,revision:revisionHorario,slots:sesiones});
+      editorHorario.close();
+      $('avisoEntrenador').textContent='Horario de '+nombreAlumno(atleta)+' guardado.';
+    }catch(error){$('estadoHorario').textContent=error.message;}
+    finally{
+      guardandoHorario=false;
+      $('camposHorario').disabled=false;
+      $('guardarHorario').disabled=false;$('cerrarHorario').disabled=false;
+    }
+  });
   function mostrarEditor(alumno){
     alumnoRutina=alumno;
     $('nombreRutina').textContent=nombreAlumno(alumno);
@@ -991,7 +1291,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function editarAlumno(alumno){
     var form=$('formAlumno');
     form.reset();form.hidden=false;
-    $('modoAlumno').textContent=alumno?'Editar cuenta':'Añadir alumno';
+    $('modoAlumno').textContent=alumno?'Editar cuenta':'Añadir atleta';
     $('idAlumno').value=alumno?alumno.id:'';
     $('nombreAlumno').value=alumno?alumno.profile.corto:'';
     $('usuarioAlumno').value=alumno?alumno.username||'':'';

@@ -1,8 +1,11 @@
+import base64
+import binascii
 from collections import defaultdict, deque
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -10,12 +13,14 @@ import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
+from io import BytesIO
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from cryptography.fernet import Fernet
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -95,6 +100,12 @@ with db.transaction():
     )""")
     db.execute("""CREATE INDEX IF NOT EXISTS exercise_loads_history
                   ON exercise_loads (account, training_date DESC, exercise)""")
+    db.execute(f"""CREATE TABLE IF NOT EXISTS profile_photos (
+        account TEXT PRIMARY KEY, jpeg {secret_type} NOT NULL, revision TEXT NOT NULL
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS training_schedules (
+        account TEXT PRIMARY KEY, slots TEXT NOT NULL, revision TEXT NOT NULL
+    )""")
 YEAR = 365 * 86400
 failed_logins = defaultdict(deque)
 
@@ -299,16 +310,27 @@ class Handler(BaseHTTPRequestHandler):
                 "username": row["username"],
                 "profile": json.loads(row["profile"]) if row["profile"] else None}
 
+    def session_info(self, row):
+        info = self.current(row)
+        if row["role"] == "student":
+            photo = db.execute("SELECT revision FROM profile_photos WHERE account=?", (row["id"],)).fetchone()
+            info["photo_revision"] = photo["revision"] if photo else None
+            info["schedule"] = self.training_schedule(row["id"])["slots"]
+        return info
+
     def students(self):
         week = monday_for(today()).isoformat()
-        rows = db.execute("""SELECT accounts.*, student_details.full_name, body_weights.weight AS weekly_weight
+        rows = db.execute("""SELECT accounts.*, student_details.full_name, body_weights.weight AS weekly_weight,
+                                    profile_photos.revision AS photo_revision
                              FROM accounts
                              LEFT JOIN student_details ON student_details.account=accounts.id
                              LEFT JOIN body_weights ON body_weights.account=accounts.id AND body_weights.monday=?
+                             LEFT JOIN profile_photos ON profile_photos.account=accounts.id
                              WHERE role='student' ORDER BY id""", (week,)).fetchall()
         students = [
             {**self.current(row), "full_name": row["full_name"],
              "weekly_weight": measurement(row["weekly_weight"]),
+             "photo_revision": row["photo_revision"],
              "password": cipher.decrypt(row["secret"]).decode() if row["secret"] else None}
             for row in rows
         ]
@@ -319,12 +341,28 @@ class Handler(BaseHTTPRequestHandler):
         path = url.path
         if path == "/api/session":
             row, _ = self.account()
-            return self.reply(200, self.current(row) if row else None)
+            return self.reply(200, self.session_info(row) if row else None)
         if path == "/api/students":
             row, _ = self.account()
             if not row or row["role"] != "coach":
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.students())
+        if path == "/api/training-schedule":
+            row, _ = self.account()
+            target = parse_qs(url.query).get("id", [""])[0]
+            if not row or (row["role"] == "student" and target and target != row["id"]):
+                return self.reply(403, {"error": "Tu cuenta no tiene acceso a este horario."})
+            if row["role"] == "student":
+                return self.reply(200, {"slots": self.training_schedule(row["id"])["slots"]})
+            if not self.student_row(target):
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            return self.reply(200, self.training_schedule(target))
+        if path == "/api/profile-photo":
+            row, _ = self.account()
+            target = parse_qs(url.query).get("id", [""])[0]
+            if not row or (row["role"] != "coach" and target != row["id"]):
+                return self.reply(403, {"error": "Tu cuenta no tiene acceso a esta foto."})
+            return self.profile_photo(target)
         if path in {"/api/student-record", "/api/student-history", "/api/training-loads"}:
             row, _ = self.account()
             required_role = "student" if path == "/api/training-loads" else "coach"
@@ -335,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(url.query)
             account = query.get("id", [""])[0]
             if not self.student_row(account):
-                return self.reply(404, {"error": "Alumno no encontrado."})
+                return self.reply(404, {"error": "Atleta no encontrado."})
             if path == "/api/student-record":
                 return self.reply(200, self.student_record(account))
             try:
@@ -381,15 +419,20 @@ class Handler(BaseHTTPRequestHandler):
             with db.transaction():
                 db.execute("DELETE FROM sessions WHERE token=?", (digest,))
             return self.reply(200, {}, "")
+        if path == "/api/profile-photo":
+            if not row or row["role"] != "student":
+                return self.reply(403, {"error": "Solo el atleta puede cambiar su foto de perfil."})
+            return self.save_profile_photo(row["id"], data)
         if path == "/api/training-load":
             if not row or row["role"] != "student":
-                return self.reply(403, {"error": "Solo el alumno puede registrar sus ejercicios."})
+                return self.reply(403, {"error": "Solo el atleta puede registrar sus ejercicios."})
             return self.save_training_load(row, data)
         coach_actions = {
             "/api/students": self.save_student,
             "/api/student-record": self.save_student_record,
             "/api/body-weight": self.save_body_weight,
             "/api/routine": self.save_routine,
+            "/api/training-schedule": self.save_training_schedule,
             "/api/coach-account": lambda values: self.save_coach_account(row, values),
         }
         if path in coach_actions:
@@ -433,7 +476,7 @@ class Handler(BaseHTTPRequestHandler):
             db.execute("DELETE FROM sessions WHERE expires<=?", (int(time.time()),))
             db.execute("INSERT INTO sessions VALUES (?,?,?)",
                        (hashlib.sha256(token.encode()).hexdigest(), row["id"], int(time.time())+YEAR))
-        return self.reply(200, self.current(row), token)
+        return self.reply(200, self.session_info(row), token)
 
     def save_coach_account(self, coach, data):
         username = data.get("username")
@@ -472,10 +515,10 @@ class Handler(BaseHTTPRequestHandler):
     def save_routine(self, data):
         account_id = data.get("id")
         if not isinstance(account_id, str) or not 1 <= len(account_id) <= 64:
-            return self.reply(400, {"error": "Selecciona un alumno."})
+            return self.reply(400, {"error": "Selecciona un atleta."})
         student = db.execute("SELECT profile FROM accounts WHERE id=? AND role='student'", (account_id,)).fetchone()
         if not student:
-            return self.reply(404, {"error": "Alumno no encontrado."})
+            return self.reply(404, {"error": "Atleta no encontrado."})
         profile = json.loads(student["profile"])
         conflict = {"error": "La rutina cambió en otra sesión. Vuelve a abrir el editor."}
         if data.get("revision") != profile.get("revisionRutina"):
@@ -490,6 +533,97 @@ class Handler(BaseHTTPRequestHandler):
         if updated.rowcount == 0:
             return self.reply(409, conflict)
         return self.reply(200, profile)
+
+    def training_schedule(self, account):
+        schedule = db.execute("SELECT slots, revision FROM training_schedules WHERE account=?", (account,)).fetchone()
+        if not schedule:
+            return {"slots": [], "revision": None}
+        return {"slots": json.loads(schedule["slots"]), "revision": schedule["revision"]}
+
+    def save_training_schedule(self, data):
+        athlete = self.student_row(data.get("id"))
+        if not athlete:
+            return self.reply(404, {"error": "Atleta no encontrado."})
+        slots = data.get("slots")
+        revision = data.get("revision")
+        if not isinstance(slots, list) or len(slots) > 100 or (
+            revision is not None and (not isinstance(revision, str) or len(revision) != 32)
+        ):
+            return self.reply(400, {"error": "Revisa los datos del horario."})
+        normalized = []
+        seen = set()
+        clock = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+        for slot in slots:
+            if not isinstance(slot, dict):
+                return self.reply(400, {"error": "Revisa las sesiones del horario."})
+            day, start, end = slot.get("weekday"), slot.get("start"), slot.get("end", "")
+            if type(day) is not int or day not in range(7):
+                return self.reply(400, {"error": "Selecciona un día de la semana."})
+            if not isinstance(start, str) or not clock.fullmatch(start) or not isinstance(end, str) or (
+                end and (not clock.fullmatch(end) or end <= start)
+            ):
+                return self.reply(400, {"error": f"Revisa las horas del {WEEKDAYS[day].lower()}. La hora de fin debe ser posterior al inicio."})
+            if (day, start) in seen:
+                return self.reply(400, {"error": "Hay dos sesiones que empiezan el mismo día a la misma hora."})
+            seen.add((day, start))
+            normalized.append({"weekday": day, "start": start, "end": end})
+        normalized.sort(key=lambda slot: ((slot["weekday"] - 1) % 7, slot["start"]))
+
+        account = athlete["id"]
+        new_revision = uuid.uuid4().hex
+        stored = json.dumps(normalized)
+        with db.transaction():
+            if revision is None:
+                saved = db.execute("""INSERT INTO training_schedules (account, slots, revision) VALUES (?,?,?)
+                                      ON CONFLICT (account) DO NOTHING""", (account, stored, new_revision))
+            else:
+                saved = db.execute("""UPDATE training_schedules SET slots=?, revision=?
+                                      WHERE account=? AND revision=?""", (stored, new_revision, account, revision))
+        if not saved.rowcount:
+            return self.reply(409, {"error": "El horario cambió en otra sesión. Cierra y vuelve a abrir el editor."})
+        return self.reply(200, {"slots": normalized, "revision": new_revision})
+
+    def profile_photo(self, account):
+        if not isinstance(account, str) or not 1 <= len(account) <= 64 or "\x00" in account:
+            return self.reply(404, {"error": "Foto no encontrada."})
+        row = db.execute("SELECT jpeg FROM profile_photos WHERE account=?", (account,)).fetchone()
+        if not row:
+            return self.reply(404, {"error": "Foto no encontrada."})
+        jpeg = row["jpeg"]
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(jpeg)))
+        self.end_headers()
+        self.wfile.write(jpeg)
+
+    def save_profile_photo(self, account, data):
+        if "jpeg" not in data:
+            return self.reply(400, {"error": "Elige una imagen."})
+        encoded = data["jpeg"]
+        if encoded is None:
+            with db.transaction():
+                db.execute("DELETE FROM profile_photos WHERE account=?", (account,))
+            return self.reply(200, {"photo_revision": None})
+        if not isinstance(encoded, str) or len(encoded) > 400_000:
+            return self.reply(400, {"error": "La imagen es demasiado grande."})
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+            with Image.open(BytesIO(raw), formats=["JPEG"]) as source:
+                if max(source.size) > 1024:
+                    raise ValueError
+                photo = ImageOps.fit(source.convert("RGB"), (512, 512))
+                output = BytesIO()
+                photo.save(output, format="JPEG", quality=86, optimize=True)
+        except (ValueError, binascii.Error, OSError, Image.DecompressionBombError):
+            return self.reply(400, {"error": "No se pudo leer la foto. Elige otra imagen."})
+        revision = uuid.uuid4().hex
+        with db.transaction():
+            db.execute("""INSERT INTO profile_photos (account, jpeg, revision) VALUES (?,?,?)
+                          ON CONFLICT (account) DO UPDATE SET jpeg=excluded.jpeg, revision=excluded.revision""",
+                       (account, output.getvalue(), revision))
+        return self.reply(200, {"photo_revision": revision})
 
     def student_row(self, account):
         if not isinstance(account, str) or not 1 <= len(account) <= 64 or "\x00" in account:
@@ -512,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
     def save_student_record(self, data):
         account = data.get("id")
         if not self.student_row(account):
-            return self.reply(404, {"error": "Alumno no encontrado."})
+            return self.reply(404, {"error": "Atleta no encontrado."})
         fields = {}
         for name, limit in (("full_name", 150), ("email", 254), ("phone", 40)):
             value = data.get(name, "")
@@ -538,7 +672,7 @@ class Handler(BaseHTTPRequestHandler):
     def save_body_weight(self, data):
         account = data.get("id")
         if not self.student_row(account):
-            return self.reply(404, {"error": "Alumno no encontrado."})
+            return self.reply(404, {"error": "Atleta no encontrado."})
         try:
             monday = date.fromisoformat(data.get("monday", ""))
             if monday.weekday() != 0 or monday > today():
@@ -619,7 +753,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "Revisa el nombre, el usuario y la clave."})
         existing = db.execute("SELECT * FROM accounts WHERE id=? AND role='student'", (account_id,)).fetchone()
         if account_id and not existing:
-            return self.reply(404, {"error": "Alumno no encontrado."})
+            return self.reply(404, {"error": "Atleta no encontrado."})
         profile = json.loads(existing["profile"]) if existing else {"objetivo": "Rutina pendiente", "dias": []}
         if not existing and data.get("template"):
             source = db.execute("SELECT profile FROM accounts WHERE id=? AND role='student'", (str(data["template"]),)).fetchone()
