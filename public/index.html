@@ -160,6 +160,24 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .ficha li+li{margin-top:.45rem}
 .ficha h3{margin-top:1rem}
 .ficha select{display:block;width:100%;padding:.65rem;font:inherit}
+.zbar-acciones,.acciones-editor{display:flex;flex-wrap:wrap;gap:.5rem}
+#dialogoCuenta,#dialogoRutina{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
+#dialogoRutina{width:min(94vw,720px)}
+.accion-editor{font-size:.875rem;padding:.4rem .7rem}
+.accion-editor:disabled{opacity:.45;cursor:default}
+.acciones-editor{margin-top:.75rem}
+.dlg .ayuda-editor{margin-top:.75rem}
+.dias-titulo{margin-top:1.5rem}
+.dia-editor{background:#fff}
+.dia-editor h4{margin:1rem 0 .4rem}
+.dia-editor select{border:2px solid var(--line);border-radius:8px;background:#fff;color:#000}
+.ejercicio-editor{min-width:0;margin:0 0 .7rem;padding:.6rem .8rem 1rem;border:1px solid var(--line);border-radius:.7rem;background:var(--surface)}
+.ejercicio-editor legend{font-weight:700}
+.ejercicio-editor label{margin:.5rem 0}
+.ejercicio-editor input,.dia-editor input,.dia-editor select{margin-top:.25rem}
+.medidas-editor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+#avisoAcceso:not(:empty){margin-top:.75rem;color:#176733}
+@media(max-width:400px){.medidas-editor{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -267,7 +285,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <dialog id="login" aria-labelledby="ltitulo">
   <form id="loginform" class="dlg">
     <h2 id="ltitulo">Acceder</h2>
-    <p>Entra con el usuario y la clave que te dio tu entrenador.</p>
+    <p>Entra con tu usuario y tu clave.</p>
+    <p id="avisoAcceso" role="status"></p>
     <label for="u">Usuario</label>
     <input id="u" name="u" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label for="p">Clave</label>
@@ -297,7 +316,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <section id="entrenador" class="zona" hidden aria-labelledby="tituloEntrenador">
   <div class="zbar">
     <strong>López Fit</strong>
-    <button class="btn ghost sm" id="salirEntrenador" type="button">Cerrar sesión</button>
+    <div class="zbar-acciones">
+      <button class="btn ghost sm" id="miCuenta" type="button">Mi cuenta</button>
+      <button class="btn ghost sm" id="salirEntrenador" type="button">Cerrar sesión</button>
+    </div>
   </div>
   <div class="panel-entrenador">
     <h2 tabindex="-1" id="tituloEntrenador">Alumnos</h2>
@@ -324,6 +346,44 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     </form>
     <div id="alumnos"></div>
   </div>
+  <dialog id="dialogoCuenta" aria-labelledby="tituloCuenta">
+    <form class="dlg" id="formCuenta">
+      <h2 id="tituloCuenta">Mi cuenta</h2>
+      <label for="usuarioEntrenador">Usuario</label>
+      <input id="usuarioEntrenador" name="username" autocomplete="username" autocapitalize="none" maxlength="64" required>
+      <label for="claveActual">Clave actual</label>
+      <input id="claveActual" type="password" autocomplete="current-password" maxlength="128" required>
+      <label for="claveNueva">Clave nueva (opcional)</label>
+      <input id="claveNueva" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="ayudaCuenta">
+      <label for="confirmarClave">Repite la clave nueva</label>
+      <input id="confirmarClave" type="password" autocomplete="new-password" maxlength="128">
+      <p class="ayuda-editor" id="ayudaCuenta">Usa al menos 12 caracteres. Al guardar, volverás a iniciar sesión.</p>
+      <p class="err" id="estadoCuenta" role="alert"></p>
+      <div class="row">
+        <button class="btn" type="submit">Guardar mi cuenta</button>
+        <button class="btn ghost" type="button" id="cancelarCuenta">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dialogoRutina" aria-labelledby="tituloRutina">
+    <form class="dlg" id="formRutina">
+      <h2 id="tituloRutina">Editar rutina</h2>
+      <p id="nombreRutina"></p>
+      <label for="objetivoRutina">Objetivo</label>
+      <input id="objetivoRutina" maxlength="180" required>
+      <label for="cardioRutina">Cardio (opcional)</label>
+      <input id="cardioRutina" maxlength="500">
+      <h3 class="dias-titulo">Días de entrenamiento</h3>
+      <p id="vacioRutina">Añade un día para empezar.</p>
+      <div id="diasRutina"></div>
+      <button class="btn ghost accion-editor" type="button" id="nuevoDia">Añadir día</button>
+      <p class="err" id="estadoRutina" role="alert"></p>
+      <div class="row">
+        <button class="btn" type="submit">Guardar rutina</button>
+        <button class="btn ghost" type="button" id="cancelarRutina">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 </section>
 <script>
 (function(){
@@ -349,16 +409,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <script>
 (function(){
   function $(i){return document.getElementById(i)}
-  var dlg=$('login'),zona=$('zona'),user=null,day=0,perfil=null,alumnos=[];
+  var dlg=$('login'),zona=$('zona'),user=null,day=0,perfil=null,alumnos=[],usuarioEntrenador='';
   async function api(path,body){
     var options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
     var response=await fetch('./api/'+path,options);
     var result=await response.json();
-    if(!response.ok)throw new Error(result.error);
+    if(!response.ok)throw Object.assign(new Error(result.error),{status:response.status});
     return result;
   }
   function mostrarAcceso(enfocar){
-    $('err').textContent='';
+    $('err').textContent='';$('avisoAcceso').textContent='';
     if(!dlg.open)dlg.showModal();
     if(enfocar)$('u').focus();
   }
@@ -380,6 +440,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   });
   async function entrar(session){
     if(session.role==='coach'){
+      usuarioEntrenador=session.username;
       alumnos=await api('students');
       renderAlumnos();
       $('entrenador').hidden=false;
@@ -397,13 +458,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('zrutina').hidden=true;$('verRutina').hidden=!c.dias.length;
     zona.hidden=false;document.documentElement.style.overflow='hidden';zona.scrollTop=0;$('zhola').focus();
   }
+  function volverAlAcceso(){
+    zona.hidden=true;$('entrenador').hidden=true;
+    $('alumnos').replaceChildren();$('formAlumno').reset();$('formAlumno').hidden=true;
+    $('avisoEntrenador').textContent='';
+    document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];usuarioEntrenador='';
+    mostrarAcceso(true);
+  }
   async function cerrarSesion(){
     try{
       await api('logout',{});
-      zona.hidden=true;$('entrenador').hidden=true;
-      $('alumnos').replaceChildren();$('formAlumno').reset();$('formAlumno').hidden=true;
-      document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];
-      mostrarAcceso(true);
+      volverAlAcceso();
     }catch(error){window.alert(error.message);}
   }
   $('salir').onclick=cerrarSesion;
@@ -414,11 +479,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     if(text!==undefined)node.textContent=text;
     return node;
   }
-  function renderAlumnos(){
+  function renderAlumnos(abierto){
     $('alumnos').replaceChildren();
     alumnos.forEach(function(alumno){
       var ficha=element('details');
       ficha.className='ficha';
+      ficha.open=alumno.id===abierto;
       ficha.append(element('summary',alumno.profile.corto));
       ficha.append(element('p','Usuario: '+(alumno.username||'Pendiente de recuperar')));
       var clave=element('details');
@@ -427,7 +493,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       var editar=element('button','Editar cuenta');
       editar.type='button';editar.className='btn ghost sm';
       editar.onclick=function(){editarAlumno(alumno);};
-      ficha.append(editar);
+      var acciones=element('div');
+      acciones.className='acciones-editor';
+      acciones.append(editar,botonEditor('Editar rutina',function(){mostrarEditor(alumno);}));
+      ficha.append(acciones);
       ficha.append(element('h3',alumno.profile.objetivo));
       alumno.profile.dias.forEach(function(d){
         var dia=element('details');
@@ -448,6 +517,213 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       $('alumnos').append(ficha);
     });
   }
+  var cuenta = $('dialogoCuenta'), rutina = $('dialogoRutina');
+  var alumnoRutina = null;
+  var semana = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  var ordenSemana = [1,2,3,4,5,6,0];
+
+  [cuenta,rutina].forEach(function(dialogo){
+    dialogo.addEventListener('cancel',function(event){
+      if(dialogo.querySelector('[type=submit]').disabled)event.preventDefault();
+    });
+  });
+  $('miCuenta').onclick=function(){
+    $('formCuenta').reset();
+    $('usuarioEntrenador').value=usuarioEntrenador;
+    $('estadoCuenta').textContent='';
+    cuenta.showModal();
+  };
+  $('cancelarCuenta').onclick=function(){cuenta.close();};
+  cuenta.addEventListener('close',function(){$('formCuenta').reset();});
+  $('formCuenta').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var clave=$('claveNueva').value;
+    if(clave!==$('confirmarClave').value){
+      $('estadoCuenta').textContent='Las claves nuevas no coinciden.';
+      $('confirmarClave').focus();
+      return;
+    }
+    var guardar=this.querySelector('[type=submit]');
+    guardar.disabled=true;$('cancelarCuenta').disabled=true;
+    $('estadoCuenta').textContent='';
+    try{
+      var resultado=await api('coach-account',{
+        username:$('usuarioEntrenador').value,currentPassword:$('claveActual').value,newPassword:clave
+      });
+      cuenta.close();
+      volverAlAcceso();
+      $('u').value=resultado.username;
+      $('avisoAcceso').textContent='Datos guardados. Inicia sesión de nuevo.';
+      $('p').focus();
+    }catch(error){$('estadoCuenta').textContent=error.message;}
+    finally{guardar.disabled=false;$('cancelarCuenta').disabled=false;}
+  });
+
+  function botonEditor(texto, accion){
+    var boton=element('button',texto);
+    boton.type='button';
+    boton.className='btn ghost accion-editor';
+    boton.onclick=accion;
+    return boton;
+  }
+  function campoEditor(titulo, entrada, valor, opciones){
+    var campo=element('label',titulo);
+    var input=element(entrada);
+    Object.assign(input,opciones);
+    input.value=valor;
+    campo.append(input);
+    return {campo:campo,input:input};
+  }
+  function mostrarEditor(alumno){
+    alumnoRutina=alumno;
+    $('nombreRutina').textContent=alumno.profile.corto;
+    $('objetivoRutina').value=alumno.profile.objetivo;
+    $('cardioRutina').value=alumno.profile.cardio||'';
+    $('estadoRutina').textContent='';
+    $('diasRutina').replaceChildren();
+    alumno.profile.dias.forEach(function(dia){agregarDia(dia);});
+    actualizarDias();
+    rutina.showModal();
+  }
+  function actualizarDias(){
+    var total=$('diasRutina').children.length;
+    $('nuevoDia').disabled=total>=7;
+    $('vacioRutina').hidden=total>0;
+  }
+  function agregarDia(dia){
+    var bloque=element('details');
+    bloque.className='ficha dia-editor';
+    var titulo=element('summary');
+    var diaSemana=campoEditor('Día de la semana','select','',{name:'dia'});
+    ordenSemana.forEach(function(w){diaSemana.input.add(new Option(semana[w],w));});
+    diaSemana.input.value=dia.w;
+    var nombre=campoEditor('Nombre del entrenamiento','input',dia.t,{name:'titulo',required:true,maxLength:100});
+    var resumen=campoEditor('Grupos musculares o indicaciones (opcional)','input',dia.s,{name:'resumen',maxLength:500});
+    var video=campoEditor('Enlace al vídeo de calentamiento (opcional)','input',dia.calentamiento||'',
+      {name:'video',type:'url',placeholder:'https://',maxLength:600});
+    function actualizarTitulo(){
+      titulo.textContent=semana[Number(diaSemana.input.value)]+(nombre.input.value?' · '+nombre.input.value:'');
+    }
+    diaSemana.input.onchange=actualizarTitulo;
+    nombre.input.oninput=actualizarTitulo;
+    actualizarTitulo();
+    var ejercicios=element('div');
+    ejercicios.className='ejercicios-editor';
+    var acciones=element('div');
+    acciones.className='acciones-editor';
+    var nuevo=botonEditor('Añadir ejercicio',function(){
+      agregarEjercicio(ejercicios,['','',3,'',''],nuevo).focus();
+    });
+    acciones.append(nuevo,botonEditor('Quitar día',function(){
+      if(window.confirm('¿Quitar este día de la rutina?')){
+        bloque.remove();
+        actualizarDias();
+        $('nuevoDia').focus();
+      }
+    }));
+    bloque.append(titulo,diaSemana.campo,nombre.campo,resumen.campo,video.campo,element('h4','Ejercicios'),ejercicios,acciones);
+    $('diasRutina').append(bloque);
+    dia.e.forEach(function(ejercicio){agregarEjercicio(ejercicios,ejercicio,nuevo);});
+    return {bloque:bloque,nombre:nombre.input};
+  }
+  function agregarEjercicio(lista,datos,botonNuevo){
+    var ejercicio=element('fieldset');
+    ejercicio.className='ejercicio-editor';
+    var leyenda=element('legend','Ejercicio');
+    ejercicio.append(leyenda);
+    var nombre=campoEditor('Ejercicio','input',datos[0],{name:'ejercicio',required:true,maxLength:160});
+    var nota=campoEditor('Notas o técnica (opcional)','input',datos[1],{name:'nota',maxLength:500});
+    var medidas=element('div');
+    medidas.className='medidas-editor';
+    var series=campoEditor('Series','input',datos[2],{name:'series',type:'number',min:1,max:99,required:true});
+    var reps=campoEditor('Repeticiones','input',datos[3],{name:'reps',required:true,maxLength:60,placeholder:'8–12'});
+    var descanso=campoEditor('Descanso','input',datos[4],{name:'descanso',required:true,maxLength:60,placeholder:'1:30'});
+    medidas.append(series.campo,reps.campo,descanso.campo);
+    var acciones=element('div');
+    acciones.className='acciones-editor';
+    var subir=botonEditor('Subir',function(){
+      lista.insertBefore(ejercicio,ejercicio.previousElementSibling);
+      actualizarEjercicios(lista,botonNuevo);
+      (subir.disabled?bajar:subir).focus();
+    });
+    var bajar=botonEditor('Bajar',function(){
+      lista.insertBefore(ejercicio.nextElementSibling,ejercicio);
+      actualizarEjercicios(lista,botonNuevo);
+      (bajar.disabled?subir:bajar).focus();
+    });
+    subir.dataset.mover='subir';bajar.dataset.mover='bajar';
+    acciones.append(subir,bajar,botonEditor('Quitar ejercicio',function(){
+      ejercicio.remove();
+      actualizarEjercicios(lista,botonNuevo);
+      botonNuevo.focus();
+    }));
+    ejercicio.append(nombre.campo,medidas,nota.campo,acciones);
+    lista.append(ejercicio);
+    actualizarEjercicios(lista,botonNuevo);
+    return nombre.input;
+  }
+  function actualizarEjercicios(lista,botonNuevo){
+    Array.from(lista.children).forEach(function(ejercicio,i){
+      ejercicio.querySelector('legend').textContent='Ejercicio '+(i+1);
+      ejercicio.querySelector('[data-mover="subir"]').disabled=i===0;
+      ejercicio.querySelector('[data-mover="bajar"]').disabled=i===lista.children.length-1;
+    });
+    botonNuevo.disabled=lista.children.length>=30;
+  }
+  $('nuevoDia').onclick=function(){
+    var usados=Array.from($('diasRutina').querySelectorAll('[name=dia]'),function(d){return Number(d.value);});
+    var dia=ordenSemana.find(function(w){return !usados.includes(w);});
+    var editor=agregarDia({w:dia,t:'',s:'',e:[['','',3,'','']]});
+    actualizarDias();
+    editor.bloque.open=true;
+    editor.nombre.focus();
+  };
+  $('cancelarRutina').onclick=function(){rutina.close();};
+  rutina.addEventListener('close',function(){
+    $('formRutina').reset();
+    $('diasRutina').replaceChildren();
+    alumnoRutina=null;
+  });
+  $('formRutina').addEventListener('invalid',function(e){
+    var dia=e.target.closest('.dia-editor');
+    if(dia)dia.open=true;
+  },true);
+  $('formRutina').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var dias=Array.from($('diasRutina').children,function(dia){
+      var valor=function(nombre){return dia.querySelector('[name="'+nombre+'"]').value;};
+      return {
+        w:Number(valor('dia')),t:valor('titulo'),s:valor('resumen'),calentamiento:valor('video'),
+        e:Array.from(dia.querySelectorAll('.ejercicio-editor'),function(ex){
+          var dato=function(nombre){return ex.querySelector('[name="'+nombre+'"]').value;};
+          return [dato('ejercicio'),dato('nota'),Number(dato('series')),dato('reps'),dato('descanso')];
+        })
+      };
+    });
+    var guardar=this.querySelector('[type=submit]');
+    guardar.disabled=true;$('cancelarRutina').disabled=true;
+    $('estadoRutina').textContent='';
+    try{
+      var alumno=alumnoRutina;
+      alumno.profile=await api('routine',{
+        id:alumno.id,revision:alumno.profile.revisionRutina||null,
+        objetivo:$('objetivoRutina').value,cardio:$('cardioRutina').value,dias:dias
+      });
+      rutina.close();
+      renderAlumnos(alumno.id);
+      $('avisoEntrenador').textContent='Rutina de '+alumno.profile.corto+' guardada.';
+    }catch(error){
+      $('estadoRutina').textContent=error.message;
+      if(error.status===409){
+        try{
+          alumnos=await api('students');
+          renderAlumnos(alumnoRutina.id);
+        }catch(refreshError){
+          $('estadoRutina').textContent+=' '+refreshError.message;
+        }
+      }
+    }finally{guardar.disabled=false;$('cancelarRutina').disabled=false;}
+  });
   function editarAlumno(alumno){
     var form=$('formAlumno');
     form.reset();form.hidden=false;
@@ -488,15 +764,23 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     $('zrutina').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
   };
-  function key(){return 'lf:'+user+':'+day}
+  function key(){
+    var progreso=perfil.dias[day].progreso;
+    return 'lf:'+user+':'+(progreso?'rutina:'+progreso:day);
+  }
   function getDone(){try{return JSON.parse(localStorage.getItem(key()))||[]}catch(x){return []}}
   function setDone(a){try{localStorage.setItem(key(),JSON.stringify(a))}catch(x){}}
   function reps(r){return /min|fallo/i.test(r)?r:r+' reps'}
+  function escapeHtml(valor){
+    return String(valor).replace(/[&<>"']/g,function(caracter){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caracter];
+    });
+  }
   function render(){
     var c=perfil,d=c.dias[day],done=getDone(),ser=0,w=new Date().getDay();
     d.e.forEach(function(x){ser+=x[2]});
-    $('tabs').innerHTML=c.dias.map(function(t,i){return '<button class="tab" role="tab" type="button" aria-selected="'+(i===day)+'" data-i="'+i+'"><small>'+t.c.toUpperCase()+(t.w===w?' · HOY':'')+'</small><b>'+t.t+'</b></button>'}).join('');
-    $('dayh').innerHTML='<p class="k">DÍA '+('0'+(day+1)).slice(-2)+' / '+d.n.toUpperCase()+'</p><h3>'+d.t.toUpperCase()+'</h3><p>'+d.s+'</p>';
+    $('tabs').innerHTML=c.dias.map(function(t,i){return '<button class="tab" role="tab" type="button" aria-selected="'+(i===day)+'" data-i="'+i+'"><small>'+escapeHtml(t.c.toUpperCase())+(t.w===w?' · HOY':'')+'</small><b>'+escapeHtml(t.t)+'</b></button>'}).join('');
+    $('dayh').innerHTML='<p class="k">DÍA '+('0'+(day+1)).slice(-2)+' / '+escapeHtml(d.n.toUpperCase())+'</p><h3>'+escapeHtml(d.t.toUpperCase())+'</h3><p>'+escapeHtml(d.s)+'</p>';
     if(d.calentamiento){
       var enlace=document.createElement('a');
       enlace.href=d.calentamiento;
@@ -514,7 +798,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('pser').textContent=d.e.length+' ejercicios · '+ser+' series';
     $('lista').innerHTML=d.e.map(function(x,i){
       var ok=done.indexOf(i)>-1;
-      return '<div class="ex'+(ok?' done':'')+'"><span class="n">'+('0'+(i+1)).slice(-2)+'</span><div><h4>'+x[0]+'</h4>'+(x[1]?'<div class="nota">'+x[1]+'</div>':'')+'<div class="chips"><span class="chip">'+x[2]+' series</span><span class="chip">'+reps(x[3])+'</span><span class="chip">Descanso '+x[4]+'</span></div></div><button class="chk" type="button" data-i="'+i+'" aria-pressed="'+ok+'" aria-label="Marcar '+x[0]+' como hecho"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button></div>';
+      return '<div class="ex'+(ok?' done':'')+'"><span class="n">'+('0'+(i+1)).slice(-2)+'</span><div><h4>'+escapeHtml(x[0])+'</h4>'+(x[1]?'<div class="nota">'+escapeHtml(x[1])+'</div>':'')+'<div class="chips"><span class="chip">'+x[2]+' series</span><span class="chip">'+escapeHtml(reps(x[3]))+'</span><span class="chip">Descanso '+escapeHtml(x[4])+'</span></div></div><button class="chk" type="button" data-i="'+i+'" aria-pressed="'+ok+'" aria-label="Marcar '+escapeHtml(x[0])+' como hecho"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button></div>';
     }).join('');
     $('ptxt').textContent=done.length+' de '+d.e.length+' hechos';
     $('pbar').style.width=(100*done.length/d.e.length)+'%';

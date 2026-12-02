@@ -104,6 +104,77 @@ def credentials(password, visible=True):
     return cipher.encrypt(password.encode()) if visible else None, verifier(password)
 
 
+def password_matches(password, stored):
+    return hmac.compare_digest(stored, verifier(password, stored.split(":")[0]))
+
+
+WEEKDAYS = ("Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado")
+
+
+def routine_text(value, limit, required=False):
+    if not isinstance(value, str) or len(value) > limit:
+        raise ValueError("Revisa la longitud de los campos de la rutina.")
+    value = value.strip()
+    if required and not value:
+        raise ValueError("Completa los campos obligatorios de la rutina.")
+    return value
+
+
+def update_routine(profile, data):
+    objective = routine_text(data.get("objetivo"), 180, required=True)
+    cardio = routine_text(data.get("cardio"), 500)
+    days = data.get("dias")
+    if not isinstance(days, list) or len(days) > 7:
+        raise ValueError("Puedes añadir hasta siete días.")
+
+    previous = {d["w"]: (i, d) for i, d in enumerate(profile["dias"])}
+    seen = set()
+    updated = []
+    for index, day in enumerate(days):
+        if not isinstance(day, dict):
+            raise ValueError("Revisa los días de la rutina.")
+        weekday = day.get("w")
+        if type(weekday) is not int or weekday not in range(7) or weekday in seen:
+            raise ValueError("Selecciona un día de la semana distinto para cada bloque.")
+        seen.add(weekday)
+        name = WEEKDAYS[weekday]
+        title = routine_text(day.get("t"), 100, required=True)
+        summary = routine_text(day.get("s"), 500)
+        warmup = routine_text(day.get("calentamiento"), 600)
+        if warmup:
+            link = urlsplit(warmup)
+            if link.scheme != "https" or not link.hostname or link.username or link.password:
+                raise ValueError("Usa un enlace https:// válido para el calentamiento.")
+        exercises = day.get("e")
+        if not isinstance(exercises, list) or not 1 <= len(exercises) <= 30:
+            raise ValueError(f"{name} debe tener entre 1 y 30 ejercicios.")
+        entries = []
+        for exercise in exercises:
+            if not isinstance(exercise, list) or len(exercise) != 5:
+                raise ValueError(f"Revisa los ejercicios de {name}.")
+            exercise_name, note, sets, reps, rest = exercise
+            if type(sets) is not int or not 1 <= sets <= 99:
+                raise ValueError("Las series deben ser un número entre 1 y 99.")
+            entries.append([
+                routine_text(exercise_name, 160, required=True),
+                routine_text(note, 500),
+                sets,
+                routine_text(reps, 60, required=True),
+                routine_text(rest, 60, required=True),
+            ])
+        item = {"w": weekday, "n": name, "c": name[:3], "t": title, "s": summary, "e": entries}
+        if warmup:
+            item["calentamiento"] = warmup
+        old_index, old = previous.get(weekday, (-1, {}))
+        if old.get("e") != entries or (old_index != index and not old.get("progreso")):
+            item["progreso"] = uuid.uuid4().hex
+        elif old.get("progreso"):
+            item["progreso"] = old["progreso"]
+        updated.append(item)
+    return {**profile, "objetivo": objective, "cardio": cardio, "dias": updated,
+            "revisionRutina": uuid.uuid4().hex}
+
+
 if not db.execute("SELECT 1 FROM accounts WHERE role='coach'").fetchone():
     admin_password = os.environ.get("LOPEZ_FIT_COACH_PASSWORD")
     if DATABASE_URL and not admin_password:
@@ -157,6 +228,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def current(self, row):
         return {"id": row["id"], "role": row["role"],
+                "username": row["username"],
                 "profile": json.loads(row["profile"]) if row["profile"] else None}
 
     def students(self):
@@ -199,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get_content_type() != "application/json":
                 return self.reply(415, {"error": "Formato no admitido."})
             length = int(self.headers.get("Content-Length", 0))
-            if not 0 < length <= 8192:
+            if not 0 < length <= 1_048_576:
                 return self.reply(400, {"error": "Solicitud inválida."})
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
@@ -214,35 +286,43 @@ class Handler(BaseHTTPRequestHandler):
             with db.transaction():
                 db.execute("DELETE FROM sessions WHERE token=?", (digest,))
             return self.reply(200, {}, "")
-        if path == "/api/students":
+        coach_actions = {
+            "/api/students": self.save_student,
+            "/api/routine": self.save_routine,
+            "/api/coach-account": lambda values: self.save_coach_account(row, values),
+        }
+        if path in coach_actions:
             if not row or row["role"] != "coach":
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
-            return self.save_student(data)
+            return coach_actions[path](data)
         return self.reply(404, {"error": "Página no encontrada."})
 
-    def login(self, data):
-        username = str(data.get("username", "")).strip()
-        password = str(data.get("password", ""))
-        if not username or not password or len(username)>64 or len(password)>128:
-            return self.reply(401, {"error": "Usuario o clave incorrectos."})
+    def attempts_limited(self, address):
         now = time.monotonic()
         for address, attempts in list(failed_logins.items()):
             while attempts and attempts[0] <= now - 60:
                 attempts.popleft()
             if not attempts:
                 del failed_logins[address]
+        return len(failed_logins.get(address, ())) >= 20
+
+    def login(self, data):
+        username = str(data.get("username", "")).strip()
+        password = str(data.get("password", ""))
+        if not username or not password or len(username)>64 or len(password)>128:
+            return self.reply(401, {"error": "Usuario o clave incorrectos."})
         address = self.client_address[0]
-        if len(failed_logins.get(address, ())) >= 20:
+        if self.attempts_limited(address):
             return self.reply(429, {"error": "Demasiados intentos. Espera un minuto."})
         row = db.execute("SELECT * FROM accounts WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
         if row:
-            valid = hmac.compare_digest(row["verifier"], verifier(password, row["verifier"].split(":")[0]))
+            valid = password_matches(password, row["verifier"])
         else:
             row = db.execute("SELECT * FROM accounts WHERE legacy=?",
                              (legacy_hash(username.lower() + "|" + password),)).fetchone()
             valid = bool(row)
         if not valid:
-            failed_logins[address].append(now)
+            failed_logins[address].append(time.monotonic())
             return self.reply(401, {"error": "Usuario o clave incorrectos."})
         token = secrets.token_urlsafe(32)
         with db.transaction():
@@ -253,6 +333,62 @@ class Handler(BaseHTTPRequestHandler):
             db.execute("INSERT INTO sessions VALUES (?,?,?)",
                        (hashlib.sha256(token.encode()).hexdigest(), row["id"], int(time.time())+YEAR))
         return self.reply(200, self.current(row), token)
+
+    def save_coach_account(self, coach, data):
+        username = data.get("username")
+        current_password = data.get("currentPassword")
+        new_password = data.get("newPassword", "")
+        if not isinstance(username, str) or not 1 <= len(username.strip()) <= 64 or "\x00" in username:
+            return self.reply(400, {"error": "Introduce un usuario válido (hasta 64 caracteres)."})
+        username = username.strip()
+        if not isinstance(new_password, str) or (new_password and not 12 <= len(new_password) <= 128):
+            return self.reply(400, {"error": "La clave nueva debe tener entre 12 y 128 caracteres."})
+        if not isinstance(current_password, str) or not 1 <= len(current_password) <= 128:
+            return self.reply(400, {"error": "Introduce tu clave actual."})
+        address = self.client_address[0]
+        if self.attempts_limited(address):
+            return self.reply(429, {"error": "Demasiados intentos. Espera un minuto."})
+        if not password_matches(current_password, coach["verifier"]):
+            failed_logins[address].append(time.monotonic())
+            return self.reply(400, {"error": "La clave actual es incorrecta."})
+        if username == coach["username"] and not new_password:
+            return self.reply(400, {"error": "Cambia el usuario o escribe una clave nueva."})
+
+        new_verifier = verifier(new_password or current_password)
+        try:
+            with db.transaction():
+                result = db.execute(
+                    "UPDATE accounts SET username=?, verifier=? WHERE id=? AND verifier=?",
+                    (username, new_verifier, coach["id"], coach["verifier"]),
+                )
+                if result.rowcount == 0:
+                    return self.reply(409, {"error": "La cuenta ya cambió. Vuelve a iniciar sesión."})
+                db.execute("DELETE FROM sessions WHERE account=?", (coach["id"],))
+        except integrity_error:
+            return self.reply(409, {"error": "Ese usuario ya existe."})
+        return self.reply(200, {"username": username}, "")
+
+    def save_routine(self, data):
+        account_id = data.get("id")
+        if not isinstance(account_id, str) or not 1 <= len(account_id) <= 64:
+            return self.reply(400, {"error": "Selecciona un alumno."})
+        student = db.execute("SELECT profile FROM accounts WHERE id=? AND role='student'", (account_id,)).fetchone()
+        if not student:
+            return self.reply(404, {"error": "Alumno no encontrado."})
+        profile = json.loads(student["profile"])
+        conflict = {"error": "La rutina cambió en otra sesión. Vuelve a abrir el editor."}
+        if data.get("revision") != profile.get("revisionRutina"):
+            return self.reply(409, conflict)
+        try:
+            profile = update_routine(profile, data)
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+        with db.transaction():
+            updated = db.execute("UPDATE accounts SET profile=? WHERE id=? AND profile=?",
+                                 (json.dumps(profile), account_id, student["profile"]))
+        if updated.rowcount == 0:
+            return self.reply(409, conflict)
+        return self.reply(200, profile)
 
     def save_student(self, data):
         username = str(data.get("username","")).strip()
