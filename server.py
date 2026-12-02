@@ -57,6 +57,7 @@ class Database:
             else:
                 self.connection = sqlite3.connect(STATE / "lopez-fit.sqlite3")
                 self.connection.row_factory = sqlite3.Row
+                self.connection.execute("PRAGMA foreign_keys=ON")
         return self.connection
 
     def execute(self, query, values=()):
@@ -109,6 +110,20 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS routine_templates (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, profile TEXT NOT NULL
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS disabled_athletes (
+        account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS athlete_billing (
+        account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+        plan TEXT NOT NULL, label TEXT NOT NULL, amount INTEGER NOT NULL,
+        due_date TEXT NOT NULL, pending INTEGER NOT NULL, revision TEXT NOT NULL
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS athlete_payments (
+        id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        label TEXT NOT NULL, amount INTEGER NOT NULL, paid_date TEXT NOT NULL, due_date TEXT
+    )""")
+    db.execute("""CREATE INDEX IF NOT EXISTS athlete_payments_history
+                  ON athlete_payments (account, paid_date DESC, id)""")
 YEAR = 365 * 86400
 failed_logins = defaultdict(deque)
 
@@ -154,6 +169,12 @@ def routine_text(value, limit, required=False):
 
 MADRID = ZoneInfo("Europe/Madrid")
 HISTORY_PAGE_SIZE = 50
+PAYMENT_PLANS = {
+    "completo": ("Entrenamiento completo con gym incluido", 4500),
+    "rutina-online": ("Creación de rutina y guía online", 2500),
+    "sesion-individual": ("Sesión individual 1 a 1 (en vivo)", 1000),
+}
+
 
 
 def today():
@@ -305,7 +326,9 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         digest = hashlib.sha256(token.value.encode()).hexdigest()
         row = db.execute("""SELECT accounts.* FROM accounts JOIN sessions ON accounts.id=sessions.account
-                            WHERE sessions.token=? AND sessions.expires>?""", (digest, int(time.time()))).fetchone()
+                            WHERE sessions.token=? AND sessions.expires>?
+                            AND NOT EXISTS (SELECT 1 FROM disabled_athletes WHERE account=accounts.id)
+                         """, (digest, int(time.time()))).fetchone()
         return row, digest
 
     def current(self, row):
@@ -319,21 +342,28 @@ class Handler(BaseHTTPRequestHandler):
             photo = db.execute("SELECT revision FROM profile_photos WHERE account=?", (row["id"],)).fetchone()
             info["photo_revision"] = photo["revision"] if photo else None
             info["schedule"] = self.training_schedule(row["id"])["slots"]
+            info["billing"] = self.billing_info(row["id"])
         return info
 
     def students(self):
         week = monday_for(today()).isoformat()
         rows = db.execute("""SELECT accounts.*, student_details.full_name, body_weights.weight AS weekly_weight,
-                                    profile_photos.revision AS photo_revision
+                                    profile_photos.revision AS photo_revision,
+                                    disabled_athletes.account AS disabled_account,
+                                    athlete_billing.pending AS payment_pending, athlete_billing.due_date AS payment_due
                              FROM accounts
                              LEFT JOIN student_details ON student_details.account=accounts.id
                              LEFT JOIN body_weights ON body_weights.account=accounts.id AND body_weights.monday=?
                              LEFT JOIN profile_photos ON profile_photos.account=accounts.id
+                             LEFT JOIN disabled_athletes ON disabled_athletes.account=accounts.id
+                             LEFT JOIN athlete_billing ON athlete_billing.account=accounts.id
                              WHERE role='student' ORDER BY id""", (week,)).fetchall()
         students = [
             {**self.current(row), "full_name": row["full_name"],
              "weekly_weight": measurement(row["weekly_weight"]),
              "photo_revision": row["photo_revision"],
+             "enabled": row["disabled_account"] is None,
+             "payment_due": row["payment_due"], "payment_pending": bool(row["payment_pending"]),
              "password": cipher.decrypt(row["secret"]).decode() if row["secret"] else None}
             for row in rows
         ]
@@ -350,6 +380,16 @@ class Handler(BaseHTTPRequestHandler):
             if not row or row["role"] != "coach":
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.students())
+        if path == "/api/billing":
+            row, _ = self.account()
+            target = parse_qs(url.query).get("id", [""])[0]
+            if not row or (row["role"] == "student" and target and target != row["id"]):
+                return self.reply(403, {"error": "Tu cuenta no tiene acceso a estos pagos."})
+            if row["role"] == "student":
+                return self.reply(200, self.billing_info(row["id"]))
+            if not self.student_row(target):
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            return self.reply(200, self.coach_billing(target))
         if path == "/api/routine-templates":
             row, _ = self.account()
             if not row or row["role"] != "coach":
@@ -442,6 +482,10 @@ class Handler(BaseHTTPRequestHandler):
             "/api/routine": self.save_routine,
             "/api/routine-templates": self.save_routine_template,
             "/api/training-schedule": self.save_training_schedule,
+            "/api/billing": self.save_billing,
+            "/api/payments": self.record_payment,
+            "/api/athlete-access": self.set_athlete_access,
+            "/api/remove-athlete": self.remove_athlete,
             "/api/coach-account": lambda values: self.save_coach_account(row, values),
         }
         if path in coach_actions:
@@ -479,9 +523,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(401, {"error": "Usuario o clave incorrectos."})
         token = secrets.token_urlsafe(32)
         with db.transaction():
+            locked = self.lock_account(row["id"])
+            if not locked or locked["verifier"] != row["verifier"] or locked["legacy"] != row["legacy"]:
+                return self.reply(401, {"error": "La cuenta cambió. Vuelve a iniciar sesión."})
+            if db.execute("SELECT 1 FROM disabled_athletes WHERE account=?", (row["id"],)).fetchone():
+                return self.reply(403, {"error": "Tu cuenta está desactivada. Contacta con tu entrenador."})
+            row = locked
             if row["legacy"]:
                 db.execute("UPDATE accounts SET username=?, secret=?, verifier=?, legacy=NULL WHERE id=?",
                            (username, *credentials(password), row["id"]))
+                row = db.execute("SELECT * FROM accounts WHERE id=?", (row["id"],)).fetchone()
             db.execute("DELETE FROM sessions WHERE expires<=?", (int(time.time()),))
             db.execute("INSERT INTO sessions VALUES (?,?,?)",
                        (hashlib.sha256(token.encode()).hexdigest(), row["id"], int(time.time())+YEAR))
@@ -683,6 +734,153 @@ class Handler(BaseHTTPRequestHandler):
                           ON CONFLICT (account) DO UPDATE SET jpeg=excluded.jpeg, revision=excluded.revision""",
                        (account, output.getvalue(), revision))
         return self.reply(200, {"photo_revision": revision})
+
+    def lock_account(self, account):
+        db.execute("UPDATE accounts SET id=id WHERE id=?", (account,))
+        return db.execute("SELECT * FROM accounts WHERE id=?", (account,)).fetchone()
+
+    def set_athlete_access(self, data):
+        athlete = self.student_row(data.get("id"))
+        enabled = data.get("enabled")
+        if not athlete:
+            return self.reply(404, {"error": "Atleta no encontrado."})
+        if type(enabled) is not bool:
+            return self.reply(400, {"error": "Elige el estado de la cuenta."})
+        account = athlete["id"]
+        with db.transaction():
+            if not self.lock_account(account):
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            if enabled:
+                db.execute("DELETE FROM disabled_athletes WHERE account=?", (account,))
+            else:
+                db.execute("INSERT INTO disabled_athletes (account) VALUES (?) ON CONFLICT (account) DO NOTHING",
+                           (account,))
+                db.execute("DELETE FROM sessions WHERE account=?", (account,))
+        return self.reply(200, self.students())
+
+    def remove_athlete(self, data):
+        athlete = self.student_row(data.get("id"))
+        if not athlete:
+            return self.reply(404, {"error": "Atleta no encontrado."})
+        account = athlete["id"]
+        with db.transaction():
+            latest = self.lock_account(account)
+            if not latest or latest["role"] != "student":
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            details = db.execute("SELECT full_name FROM student_details WHERE account=?", (account,)).fetchone()
+            expected = details["full_name"] if details and details["full_name"] else json.loads(latest["profile"])["corto"]
+            if data.get("confirm") != expected:
+                return self.reply(400, {"error": "Escribe el nombre del atleta para confirmar."})
+            for table in ("sessions", "student_details", "body_weights", "exercise_loads",
+                          "training_schedules", "profile_photos"):
+                db.execute(f"DELETE FROM {table} WHERE account=?", (account,))
+            db.execute("DELETE FROM accounts WHERE id=? AND role='student'", (account,))
+        return self.reply(200, self.students())
+
+    def billing_info(self, account):
+        current = db.execute("SELECT plan, label, amount, due_date, pending, revision FROM athlete_billing "
+                             "WHERE account=?", (account,)).fetchone()
+        history = db.execute("""SELECT label, amount, paid_date, due_date FROM athlete_payments
+                                WHERE account=? ORDER BY paid_date DESC, id""", (account,)).fetchall()
+        return {
+            "current": {**dict(current), "pending": bool(current["pending"])} if current else None,
+            "history": [dict(row) for row in history],
+        }
+
+    def coach_billing(self, account):
+        return {
+            **self.billing_info(account),
+            "today": today().isoformat(),
+            "plans": [{"id": key, "label": value[0], "amount": value[1]} for key, value in PAYMENT_PLANS.items()],
+        }
+
+    def payment_terms(self, data):
+        plan = data.get("plan")
+        if not isinstance(plan, str):
+            raise ValueError("Elige un plan de pago.")
+        if plan == "custom":
+            label = routine_text(data.get("label"), 120, required=True)
+        elif plan in PAYMENT_PLANS:
+            label = PAYMENT_PLANS[plan][0]
+        else:
+            raise ValueError("Elige un plan de pago.")
+        try:
+            amount = numeric_measurement(data.get("amount"), Decimal("0.01"), 100000)
+        except ValueError:
+            raise ValueError("Introduce un importe en euros mayor que cero, con hasta dos decimales.") from None
+        return plan, label, amount
+
+    def payment_date(self, value):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError("Elige una fecha válida.")
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            raise ValueError("Elige una fecha válida.") from None
+
+    def save_billing(self, data):
+        athlete = self.student_row(data.get("id"))
+        if not athlete:
+            return self.reply(404, {"error": "Atleta no encontrado."})
+        try:
+            plan, label, amount = self.payment_terms(data)
+            due_date = self.payment_date(data.get("dueDate")).isoformat()
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+        account = athlete["id"]
+        revision = uuid.uuid4().hex
+        conflict = {"error": "Este pago cambió en otra sesión. Vuelve a abrir la ficha de pagos."}
+        with db.transaction():
+            if not self.lock_account(account):
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            current = db.execute("SELECT revision, due_date, pending FROM athlete_billing WHERE account=?",
+                                 (account,)).fetchone()
+            if data.get("revision") != (current["revision"] if current else None):
+                return self.reply(409, conflict)
+            pending = int(current is None or current["due_date"] != due_date or current["pending"])
+            db.execute("""INSERT INTO athlete_billing (account, plan, label, amount, due_date, pending, revision)
+                          VALUES (?,?,?,?,?,?,?) ON CONFLICT (account) DO UPDATE SET
+                          plan=excluded.plan, label=excluded.label, amount=excluded.amount,
+                          due_date=excluded.due_date, pending=excluded.pending, revision=excluded.revision""",
+                       (account, plan, label, amount, due_date, pending, revision))
+        return self.reply(200, self.coach_billing(account))
+
+    def record_payment(self, data):
+        athlete = self.student_row(data.get("id"))
+        if not athlete:
+            return self.reply(404, {"error": "Atleta no encontrado."})
+        operation = data.get("operation")
+        settle = data.get("settle")
+        if not isinstance(operation, str) or not re.fullmatch(r"[0-9a-f-]{36}", operation) or type(settle) is not bool:
+            return self.reply(400, {"error": "Revisa los datos del pago."})
+        try:
+            paid_date = self.payment_date(data.get("paidDate"))
+            if paid_date > today():
+                raise ValueError("La fecha del pago no puede estar en el futuro.")
+            if not settle:
+                _, label, amount = self.payment_terms(data)
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+        account = athlete["id"]
+        with db.transaction():
+            if not self.lock_account(account):
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            existing = db.execute("SELECT account FROM athlete_payments WHERE id=?", (operation,)).fetchone()
+            if existing and existing["account"] != account:
+                return self.reply(409, {"error": "El registro ya existe."})
+            if not existing:
+                due_date = None
+                if settle:
+                    current = db.execute("SELECT label, amount, due_date, revision, pending FROM athlete_billing WHERE account=?",
+                                         (account,)).fetchone()
+                    if not current or not current["pending"] or current["revision"] != data.get("revision"):
+                        return self.reply(409, {"error": "El pago pendiente cambió. Vuelve a abrir la ficha de pagos."})
+                    label, amount, due_date = current["label"], current["amount"], current["due_date"]
+                    db.execute("UPDATE athlete_billing SET pending=0, revision=? WHERE account=?",
+                               (uuid.uuid4().hex, account))
+                db.execute("INSERT INTO athlete_payments (id,account,label,amount,paid_date,due_date) VALUES (?,?,?,?,?,?)",
+                           (operation, account, label, amount, paid_date.isoformat(), due_date))
+        return self.reply(200, self.coach_billing(account))
 
     def student_row(self, account):
         if not isinstance(account, str) or not 1 <= len(account) <= 64 or "\x00" in account:

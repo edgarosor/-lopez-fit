@@ -259,6 +259,26 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 @media(min-width:820px){.cuadros-panel,.cuadros-atletas{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.cuadros-atletas{grid-template-columns:1fr}}
 @media(max-width:390px){.cuadro-panel{padding:.95rem 1.35rem .95rem .8rem;min-height:124px}.cuadro-panel::after{right:.55rem;bottom:.85rem;width:.45rem;height:.45rem}}
+.aviso-pago{color:#7d101c;background:#fff0f1;border:2px solid #b71e32;border-left-width:7px;border-radius:.85rem;padding:1rem 1.15rem;margin:0 0 1rem}
+.aviso-pago h3{font-size:clamp(1.45rem,6vw,2.25rem);margin:0 0 .4rem}
+.aviso-pago p{margin:0}
+#fechaAvisoPago{font-size:1.04rem;font-weight:800}
+#detalleAvisoPago{font-size:.92rem;margin-top:.25rem}
+#miPlanPago{margin:.65rem 0}
+.historial-pagos li{display:flex;justify-content:space-between;align-items:flex-start;gap:.45rem 1rem}
+.historial-pagos .importe-pago{flex:none;color:var(--ink);font-weight:750;font-size:.95rem;font-variant-numeric:tabular-nums}
+.mis-registros[open]>summary{margin-bottom:.55rem}
+#camposPagos{min-width:0;border:0;padding:0;margin:0}
+.pago-bloque h3{margin:0 0 .5rem}
+.pago-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+#dialogoAccesoAtleta{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
+.zona-eliminar{border-color:#f0b2b9;background:#fff5f5}
+.zona-eliminar p{margin:.55rem 0}
+.eliminar-atleta{margin-top:.65rem}
+.eliminar-atleta:disabled{opacity:.5;cursor:default}
+.insignia-cuenta{display:inline-block;font-size:.8rem;font-weight:700;background:#e6e8ed;padding:.1rem .5rem;border-radius:.45rem}
+.insignia-impago{color:#912031;font-weight:750}
+@media(max-width:430px){.pago-campos{grid-template-columns:1fr;gap:0}}
 </style>
 </head>
 <body>
@@ -407,6 +427,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <div id="zona" class="zona" hidden role="dialog" aria-modal="true" aria-label="Zona de atletas">
   <div class="zbar"><img id="zlogo" alt="López Fit" width="148" height="34"><button class="btn ghost sm" id="salir" type="button">Cerrar sesión</button></div>
   <div class="zwrap">
+    <section class="aviso-pago" id="avisoPagoAtleta" aria-labelledby="tituloAvisoPago" hidden>
+      <h3 id="tituloAvisoPago">PAGO PENDIENTE</h3>
+      <p id="fechaAvisoPago"></p>
+      <p id="detalleAvisoPago"></p>
+    </section>
     <section class="zhero">
       <p class="zk">Zona de atletas</p>
       <div class="controles-foto">
@@ -431,6 +456,15 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <p class="horario-zona">Horario semanal · Hora de Madrid</p>
       <p id="sinHorarioAtleta">Tu entrenador todavía no ha asignado un horario.</p>
       <ul class="horario-lista" id="horarioAtleta"></ul>
+    </section>
+    <section class="ficha tarjeta-horario" aria-labelledby="tituloMisPagos">
+      <h3 id="tituloMisPagos">Mis pagos</h3>
+      <p id="miPlanPago"></p>
+      <details class="mis-registros">
+        <summary>Ver historial de pagos</summary>
+        <p id="sinPagosAtleta">Todavía no hay pagos registrados.</p>
+        <ul id="historialPagosAtleta" class="lista-registros historial-pagos"></ul>
+      </details>
     </section>
     <section id="zrutina" class="rise" hidden>
       <div class="tabs" id="tabs" role="tablist" aria-label="Días de la semana"></div>
@@ -657,6 +691,86 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       </div>
     </form>
   </dialog>
+  <dialog id="dialogoPagos" class="dialogo-amplio" aria-labelledby="tituloPagos">
+    <div class="dlg">
+      <h2 id="tituloPagos">Pagos del atleta</h2>
+      <p id="nombrePagos"></p>
+      <p id="estadoPagos" role="status"></p>
+      <fieldset id="camposPagos">
+        <section class="ficha pago-bloque">
+          <h3>Plan y fecha de pago</h3>
+          <p id="resumenPlan"></p>
+          <form id="formPlanPago">
+            <label for="planPago">Plan de pago</label>
+            <select id="planPago" required></select>
+            <div id="grupoNombrePlanPago" hidden>
+              <label for="nombrePlanPago">Nombre del plan</label>
+              <input id="nombrePlanPago" maxlength="120">
+            </div>
+            <div class="pago-campos">
+              <div><label for="importePlanPago">Importe (€)</label><input id="importePlanPago" inputmode="decimal" maxlength="20" required></div>
+              <div><label for="fechaPlanPago">Fecha de pago</label><input id="fechaPlanPago" type="date" required></div>
+            </div>
+            <p class="ayuda-editor" id="ayudaProximoPago" hidden>Para programar el próximo pago, elige una fecha nueva.</p>
+            <p class="err" id="errorPlanPago" role="alert"></p>
+            <button type="submit" class="btn">Guardar plan y fecha</button>
+          </form>
+        </section>
+
+        <details class="ficha pago-bloque" id="registroPago">
+          <summary>Registrar pago</summary>
+          <form id="formRegistrarPago">
+            <label for="tipoRegistroPago">Pago a registrar</label>
+            <select id="tipoRegistroPago"></select>
+            <p class="ayuda-editor" id="importeLiquidar"></p>
+            <div id="datosPagoAnterior">
+              <label for="planHistoricoPago">Plan del pago recibido</label>
+              <select id="planHistoricoPago"></select>
+              <div id="grupoNombreHistoricoPago" hidden>
+                <label for="nombreHistoricoPago">Nombre del plan del pago recibido</label>
+                <input id="nombreHistoricoPago" maxlength="120">
+              </div>
+              <label for="importeHistoricoPago">Importe recibido (€)</label>
+              <input id="importeHistoricoPago" inputmode="decimal" maxlength="20">
+            </div>
+            <label for="fechaPagoRecibido">Fecha en que se recibió</label>
+            <input id="fechaPagoRecibido" type="date" required>
+            <p class="err" id="errorRegistrarPago" role="alert"></p>
+            <button type="submit" class="btn">Guardar pago recibido</button>
+          </form>
+        </details>
+
+        <section class="ficha pago-bloque">
+          <h3>Historial de pagos</h3>
+          <p id="sinPagosEntrenador">Todavía no hay pagos registrados.</p>
+          <ul id="historialPagosEntrenador" class="lista-registros historial-pagos"></ul>
+        </section>
+      </fieldset>
+      <button class="btn ghost" type="button" id="cerrarPagos">Cerrar</button>
+    </div>
+  </dialog>
+  <dialog id="dialogoAccesoAtleta" aria-labelledby="tituloAccesoAtleta">
+    <div class="dlg">
+      <h2 id="tituloAccesoAtleta">Gestionar cuenta</h2>
+      <p id="nombreAccesoAtleta"></p>
+      <p id="estadoAccesoAtleta" class="ayuda-editor"></p>
+      <p id="explicacionAcceso" class="ayuda-editor"></p>
+      <p class="err" id="errorAccesoAtleta" role="alert"></p>
+      <div class="row">
+        <button class="btn" type="button" id="cambiarAccesoAtleta"></button>
+        <button class="btn ghost" type="button" id="cerrarAccesoAtleta">Cerrar</button>
+      </div>
+      <details class="ficha zona-eliminar" id="zonaEliminarAtleta">
+        <summary>Eliminar atleta</summary>
+        <p>Se eliminarán definitivamente la cuenta, la ficha, el historial de entrenamientos y los pagos de este atleta.</p>
+        <form id="formEliminarAtleta">
+          <label for="confirmarEliminarAtleta">Escribe el nombre del atleta para confirmar</label>
+          <input id="confirmarEliminarAtleta" maxlength="150" autocomplete="off" required>
+          <button class="btn eliminar-atleta" type="submit" id="eliminarAtleta" disabled>Eliminar definitivamente</button>
+        </form>
+      </details>
+    </div>
+  </dialog>
 </section>
 <script>
 (function(){
@@ -760,9 +874,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       vistaPanel('inicio',true);
       return;
     }
-    abrir(session.id,session.profile,session.photo_revision,session.schedule||[]);
+    abrir(session.id,session.profile,session.photo_revision,session.schedule||[],session.billing||{current:null,history:[]});
   }
-  function abrir(id,c,revisionFoto,schedule){
+  function abrir(id,c,revisionFoto,schedule,billing){
     user=id;perfil=c;
     $('inicialesPerfil').textContent=c.corto.trim().split(/\s+/).slice(0,2).map(function(palabra){
       return Array.from(palabra)[0]||'';
@@ -770,6 +884,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('estadoFoto').textContent='';
     mostrarFoto(revisionFoto);
     mostrarHorario(schedule);
+    mostrarPagosAtleta(billing);
     $('zhola').textContent='Hola, '+c.corto;
     $('zobj').textContent='Objetivo: '+c.objetivo;
     $('zdias').textContent=c.dias.length+' días a la semana';
@@ -842,11 +957,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('quitarFoto').onclick=function(){guardarFoto(null);};
 
   function volverAlAcceso(){
+    if($('dialogoCarga').open)$('dialogoCarga').close();
     zona.hidden=true;$('entrenador').hidden=true;
     $('alumnos').replaceChildren();$('listaRutinas').replaceChildren();
     $('formAlumno').reset();altaPendiente=null;borradorAlta=null;planes=[];
     $('avisoEntrenador').textContent='';cargasEntrenamiento=null;
     mostrarFoto(null);$('estadoFoto').textContent='';mostrarHorario([]);
+    mostrarPagosAtleta({current:null,history:[]});
     document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];usuarioEntrenador='';
     mostrarAcceso(true);
   }
@@ -888,9 +1005,19 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         etiqueta.append(miniatura);
       }
       etiqueta.append(document.createTextNode(nombreAlumno(alumno)));
+      if(!alumno.enabled){
+        var estado=element('span','Desactivada');
+        estado.className='insignia-cuenta';
+        etiqueta.append(estado);
+      }
       tituloFicha.append(etiqueta);
       ficha.append(tituloFicha);
       ficha.append(element('p','Usuario: '+(alumno.username||'Pendiente de recuperar')));
+      if(alumno.payment_pending){
+        var pago=element('p','Pago pendiente · '+fechaCorta(alumno.payment_due));
+        pago.className='insignia-impago';
+        ficha.append(pago);
+      }
       ficha.append(element('p',alumno.weekly_weight==null?'Peso de esta semana: pendiente'
         :'Peso de esta semana: '+textoCarga(alumno.weekly_weight)));
       var clave=element('details');
@@ -903,6 +1030,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       acciones.className='acciones-editor';
       acciones.append(editar,
         botonEditor('Ficha y peso',function(){verFicha(alumno);}),
+        botonEditor('Pagos',function(){verPagos(alumno);}),
+        botonEditor('Gestionar cuenta',function(){gestionarAtleta(alumno);}),
         botonEditor('Editar horario',function(){editarHorario(alumno);}),
         botonEditor('Editar rutina',function(){mostrarEditor(alumno);}),
         botonEditor('Historial de cargas',function(){verHistorial(alumno);})
@@ -1203,6 +1332,193 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     historialActivo=null;
     $('listaHistorial').replaceChildren();
   });
+  var euros=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'});
+  function importePago(centimos){return euros.format(centimos/100);}
+  function importeEditable(centimos){return String(centimos/100).replace('.',',');}
+  function mostrarHistorialPagos(idLista,idVacio,historial){
+    var lista=$(idLista);
+    lista.replaceChildren();
+    $(idVacio).hidden=historial.length>0;
+    historial.forEach(function(pago){
+      var fila=element('li'),datos=element('div');
+      var fecha='Recibido el '+fechaCorta(pago.paid_date);
+      if(pago.due_date)fecha+=' · Fecha prevista '+fechaCorta(pago.due_date);
+      datos.append(element('strong',pago.label),element('span',fecha));
+      var importe=element('span',importePago(pago.amount));
+      importe.className='importe-pago';
+      fila.append(datos,importe);
+      lista.append(fila);
+    });
+  }
+  function mostrarPagosAtleta(datos){
+    var actual=datos.current;
+    $('avisoPagoAtleta').hidden=!actual?.pending;
+    $('fechaAvisoPago').textContent=actual?.pending?'Fecha de pago: '+fechaCorta(actual.due_date):'';
+    $('detalleAvisoPago').textContent=actual?.pending?actual.label+' · '+importePago(actual.amount):'';
+    $('miPlanPago').textContent=actual
+      ?actual.label+' · '+importePago(actual.amount)+(actual.pending?'':' · Pago registrado')
+      :'Tu entrenador todavía no ha asignado un plan de pago.';
+    mostrarHistorialPagos('historialPagosAtleta','sinPagosAtleta',datos.history);
+  }
+
+  var dialogoPagos=$('dialogoPagos'),atletaPagos=null,datosPagos=null,operacionPago=null;
+  var guardandoPagos=false;
+  function selectorPlanes(id,actual){
+    var selector=$(id);
+    selector.replaceChildren(new Option('Selecciona un plan',''));
+    datosPagos.plans.forEach(function(plan){
+      selector.append(new Option(plan.label+' · '+importePago(plan.amount),plan.id));
+    });
+    selector.append(new Option('Plan personalizado','custom'));
+    selector.value=actual?.plan||'';
+  }
+  function actualizarPlanPago(idPlan,idGrupo,idNombre,idImporte,activo){
+    var seleccionado=$(idPlan).value;
+    $(idGrupo).hidden=!activo||seleccionado!=='custom';
+    $(idNombre).required=activo&&seleccionado==='custom';
+    $(idImporte).required=activo;
+  }
+  function cambiarPlanPago(idPlan,idGrupo,idNombre,idImporte){
+    var plan=datosPagos.plans.find(function(p){return p.id===$(idPlan).value;});
+    $(idImporte).value=plan?importeEditable(plan.amount):'';
+    actualizarPlanPago(idPlan,idGrupo,idNombre,idImporte,true);
+  }
+  $('planPago').onchange=function(){cambiarPlanPago('planPago','grupoNombrePlanPago','nombrePlanPago','importePlanPago');};
+  $('planHistoricoPago').onchange=function(){cambiarPlanPago('planHistoricoPago','grupoNombreHistoricoPago','nombreHistoricoPago','importeHistoricoPago');};
+  function actualizarTipoPago(){
+    var liquidar=$('tipoRegistroPago').value==='pendiente';
+    var actual=datosPagos.current;
+    $('datosPagoAnterior').hidden=liquidar;
+    $('planHistoricoPago').required=!liquidar;
+    actualizarPlanPago('planHistoricoPago','grupoNombreHistoricoPago','nombreHistoricoPago','importeHistoricoPago',!liquidar);
+    $('importeLiquidar').textContent=liquidar?actual.label+' · '+importePago(actual.amount)+' · '+fechaCorta(actual.due_date)
+      :'Añade un pago recibido al historial.';
+  }
+  $('tipoRegistroPago').onchange=actualizarTipoPago;
+  function actualizarPagos(datos){
+    datosPagos=datos;
+    operacionPago=crypto.randomUUID();
+    var actual=datos.current;
+    $('resumenPlan').textContent=actual?(actual.pending?'Pendiente':'Pagado')+' · '+fechaCorta(actual.due_date):'Sin plan asignado.';
+    $('ayudaProximoPago').hidden=!(actual&&!actual.pending);
+    selectorPlanes('planPago',actual);
+    $('nombrePlanPago').value=actual?.plan==='custom'?actual.label:'';
+    $('importePlanPago').value=actual?importeEditable(actual.amount):'';
+    $('fechaPlanPago').value=actual?.due_date||'';
+    actualizarPlanPago('planPago','grupoNombrePlanPago','nombrePlanPago','importePlanPago',true);
+    $('tipoRegistroPago').replaceChildren();
+    if(actual?.pending)$('tipoRegistroPago').append(new Option('Confirmar el pago pendiente','pendiente'));
+    $('tipoRegistroPago').append(new Option('Añadir otro pago al historial','anterior'));
+    selectorPlanes('planHistoricoPago',actual);
+    $('nombreHistoricoPago').value=actual?.plan==='custom'?actual.label:'';
+    $('importeHistoricoPago').value=actual?importeEditable(actual.amount):'';
+    $('fechaPagoRecibido').max=datos.today;$('fechaPagoRecibido').value=datos.today;
+    actualizarTipoPago();
+    mostrarHistorialPagos('historialPagosEntrenador','sinPagosEntrenador',datos.history);
+    atletaPagos.payment_pending=!!actual?.pending;
+    atletaPagos.payment_due=actual?.due_date||null;
+  }
+  async function verPagos(atleta){
+    atletaPagos=atleta;
+    $('nombrePagos').textContent=nombreAlumno(atleta);
+    $('estadoPagos').textContent='Cargando pagos…';
+    $('errorPlanPago').textContent='';$('errorRegistrarPago').textContent='';
+    $('camposPagos').disabled=true;$('registroPago').open=false;
+    dialogoPagos.showModal();
+    try{
+      var datos=await api('billing?id='+encodeURIComponent(atleta.id));
+      if(!dialogoPagos.open||atletaPagos!==atleta)return;
+      actualizarPagos(datos);
+      $('estadoPagos').textContent='';
+      $('camposPagos').disabled=false;
+    }catch(error){if(atletaPagos===atleta)$('estadoPagos').textContent=error.message;}
+  }
+  $('cerrarPagos').onclick=function(){dialogoPagos.close();};
+  dialogoPagos.addEventListener('cancel',function(e){if(guardandoPagos)e.preventDefault();});
+  dialogoPagos.addEventListener('close',function(){
+    atletaPagos=null;datosPagos=null;
+    $('historialPagosEntrenador').replaceChildren();
+  });
+  async function guardarPago(path,campos,errorId,mensaje){
+    var atleta=atletaPagos;
+    guardandoPagos=true;$('camposPagos').disabled=true;$('cerrarPagos').disabled=true;
+    $(errorId).textContent='';$('estadoPagos').textContent='';
+    try{
+      actualizarPagos(await api(path,{id:atleta.id,revision:datosPagos.current?.revision||null,...campos}));
+      renderAlumnos(atleta.id);
+      $('estadoPagos').textContent=mensaje;
+    }catch(error){$(errorId).textContent=error.message;}
+    finally{
+      guardandoPagos=false;$('camposPagos').disabled=false;$('cerrarPagos').disabled=false;
+    }
+  }
+  $('formPlanPago').addEventListener('submit',function(e){
+    e.preventDefault();
+    guardarPago('billing',{
+      plan:$('planPago').value,label:$('nombrePlanPago').value,amount:$('importePlanPago').value,
+      dueDate:$('fechaPlanPago').value
+    },'errorPlanPago','Plan y fecha guardados.');
+  });
+  $('formRegistrarPago').addEventListener('submit',function(e){
+    e.preventDefault();
+    guardarPago('payments',{
+      operation:operacionPago,settle:$('tipoRegistroPago').value==='pendiente',paidDate:$('fechaPagoRecibido').value,
+      plan:$('planHistoricoPago').value,label:$('nombreHistoricoPago').value,amount:$('importeHistoricoPago').value
+    },'errorRegistrarPago','Pago registrado.');
+  });
+
+  var dialogoAccesoAtleta=$('dialogoAccesoAtleta'),atletaAcceso=null,gestionandoAtleta=false;
+  function gestionarAtleta(atleta){
+    atletaAcceso=atleta;
+    $('nombreAccesoAtleta').textContent=nombreAlumno(atleta);
+    $('estadoAccesoAtleta').textContent=atleta.enabled?'Cuenta activa':'Cuenta desactivada';
+    $('explicacionAcceso').textContent=atleta.enabled
+      ?'Al desactivarla, el atleta perderá el acceso y se cerrarán sus sesiones.'
+      :'Al activarla, el atleta podrá volver a iniciar sesión con su usuario y clave.';
+    $('cambiarAccesoAtleta').textContent=atleta.enabled?'Desactivar cuenta':'Activar cuenta';
+    $('errorAccesoAtleta').textContent='';
+    $('zonaEliminarAtleta').open=false;
+    $('formEliminarAtleta').reset();
+    $('eliminarAtleta').disabled=true;
+    dialogoAccesoAtleta.showModal();
+  }
+  $('confirmarEliminarAtleta').oninput=function(){
+    $('eliminarAtleta').disabled=this.value!==nombreAlumno(atletaAcceso);
+  };
+  $('cerrarAccesoAtleta').onclick=function(){dialogoAccesoAtleta.close();};
+  dialogoAccesoAtleta.addEventListener('cancel',function(e){if(gestionandoAtleta)e.preventDefault();});
+  dialogoAccesoAtleta.addEventListener('close',function(){
+    atletaAcceso=null;
+    $('formEliminarAtleta').reset();
+  });
+  async function guardarAcceso(path,datos,mensaje,eliminado){
+    var atleta=atletaAcceso;
+    gestionandoAtleta=true;
+    ['cambiarAccesoAtleta','cerrarAccesoAtleta','confirmarEliminarAtleta','eliminarAtleta'].forEach(function(id){$(id).disabled=true;});
+    $('errorAccesoAtleta').textContent='';
+    try{
+      alumnos=await api(path,{id:atleta.id,...datos});
+      dialogoAccesoAtleta.close();
+      renderAlumnos(eliminado?null:atleta.id);
+      renderPlanes();
+      $('avisoEntrenador').textContent=mensaje;
+    }catch(error){$('errorAccesoAtleta').textContent=error.message;}
+    finally{
+      gestionandoAtleta=false;
+      ['cambiarAccesoAtleta','cerrarAccesoAtleta','confirmarEliminarAtleta'].forEach(function(id){$(id).disabled=false;});
+      $('eliminarAtleta').disabled=$('confirmarEliminarAtleta').value!==nombreAlumno(atleta);
+    }
+  }
+  $('cambiarAccesoAtleta').onclick=function(){
+    var activar=!atletaAcceso.enabled;
+    guardarAcceso('athlete-access',{enabled:activar},activar?'Cuenta activada.':'Cuenta desactivada.',false);
+  };
+  $('formEliminarAtleta').addEventListener('submit',function(e){
+    e.preventDefault();
+    var nombre=$('confirmarEliminarAtleta').value;
+    if(nombre===nombreAlumno(atletaAcceso))guardarAcceso('remove-athlete',{confirm:nombre},'Atleta eliminado.',true);
+  });
+
   var editorHorario=$('dialogoHorario'),atletaHorario=null,revisionHorario=null;
   var guardandoHorario=false;
 
@@ -1222,10 +1538,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     if(document.visibilityState!=='visible'||!user)return;
     var atleta=user;
     try{
-      var horario=await api('training-schedule');
-      if(user===atleta)mostrarHorario(horario.slots);
+      var sesion=await api('session');
+      if(user!==atleta)return;
+      if(!sesion){volverAlAcceso();$('err').textContent='Tu sesión ya no está activa.';return;}
+      mostrarHorario(sesion.schedule||[]);
+      mostrarPagosAtleta(sesion.billing||{current:null,history:[]});
     }catch(error){
-      // Keep the last schedule visible if the connection is unavailable.
+      // Keep the last view if the connection is unavailable.
     }
   });
 
@@ -1627,18 +1946,21 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('formCarga').reset();
   });
   async function guardarCarga(done){
-    var ejercicio=ejercicioActivo;
+    var ejercicio=ejercicioActivo,atleta=user;
     guardandoCarga=true;
     ['guardarCarga','cancelarCarga','desmarcarCarga'].forEach(function(id){$(id).disabled=true;});
     $('errorCarga').textContent='';
     try{
-      cargasEntrenamiento=await api('training-load',{
+      var datos=await api('training-load',{
         exercise:ejercicio.id,date:cargasEntrenamiento.date,kg:$('cargaActual').value,done:done
       });
+      if(user!==atleta)return;
+      cargasEntrenamiento=datos;
       dialogoCarga.close();
       render();
       $('lista').querySelector('.chk[data-i="'+ejercicio.index+'"]')?.focus();
     }catch(error){
+      if(user!==atleta)return;
       if(error.status===409||error.status===404){
         dialogoCarga.close();
         $('zrutina').hidden=true;$('verRutina').hidden=false;
