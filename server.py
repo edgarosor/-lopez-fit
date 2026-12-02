@@ -15,24 +15,68 @@ from urllib.parse import urlsplit
 from cryptography.fernet import Fernet
 
 ROOT = Path(__file__).resolve().parent
-STATE = Path(os.environ.get("LOPEZ_FIT_STATE", ROOT / "state"))
-STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+DATABASE_URL = os.environ.get("DATABASE_URL")
 os.umask(0o077)
-keyfile = STATE / "encryption.key"
-if not keyfile.exists():
-    keyfile.write_bytes(Fernet.generate_key())
-cipher = Fernet(keyfile.read_bytes())
-db = sqlite3.connect(STATE / "lopez-fit.sqlite3")
-db.row_factory = sqlite3.Row
-db.executescript("""
-CREATE TABLE IF NOT EXISTS accounts (
-    id TEXT PRIMARY KEY, username TEXT UNIQUE COLLATE NOCASE,
-    secret BLOB, verifier TEXT, legacy TEXT, profile TEXT, role TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY, account TEXT NOT NULL, expires INTEGER NOT NULL
-);
-""")
+
+if DATABASE_URL:
+    import psycopg
+    from psycopg.rows import dict_row
+
+    encryption_key = os.environ.get("LOPEZ_FIT_ENCRYPTION_KEY")
+    if not encryption_key:
+        raise SystemExit("Configura LOPEZ_FIT_ENCRYPTION_KEY en Render.")
+    cipher = Fernet(encryption_key.encode())
+    integrity_error = psycopg.IntegrityError
+else:
+    STATE = Path(os.environ.get("LOPEZ_FIT_STATE", ROOT / "state"))
+    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    keyfile = STATE / "encryption.key"
+    if not keyfile.exists():
+        keyfile.write_bytes(Fernet.generate_key())
+    cipher = Fernet(keyfile.read_bytes())
+    integrity_error = sqlite3.IntegrityError
+
+
+class Database:
+    connection = None
+
+    def connect(self):
+        if self.connection is None:
+            if DATABASE_URL:
+                self.connection = psycopg.connect(
+                    DATABASE_URL, autocommit=True, row_factory=dict_row, connect_timeout=10
+                )
+            else:
+                self.connection = sqlite3.connect(STATE / "lopez-fit.sqlite3")
+                self.connection.row_factory = sqlite3.Row
+        return self.connection
+
+    def execute(self, query, values=()):
+        if DATABASE_URL:
+            query = query.replace("?", "%s")
+        return self.connect().execute(query, values)
+
+    def transaction(self):
+        connection = self.connect()
+        return connection.transaction() if DATABASE_URL else connection
+
+    def close(self):
+        if self.connection is not None:
+            self.connection.close()
+            self.connection = None
+
+
+db = Database()
+secret_type = "BYTEA" if DATABASE_URL else "BLOB"
+with db.transaction():
+    db.execute(f"""CREATE TABLE IF NOT EXISTS accounts (
+        id TEXT PRIMARY KEY, username TEXT, secret {secret_type}, verifier TEXT,
+        legacy TEXT, profile TEXT, role TEXT NOT NULL
+    )""")
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS accounts_username ON accounts (LOWER(username))")
+    db.execute("""CREATE TABLE IF NOT EXISTS sessions (
+        token TEXT PRIMARY KEY, account TEXT NOT NULL, expires BIGINT NOT NULL
+    )""")
 YEAR = 365 * 86400
 failed_logins = defaultdict(deque)
 
@@ -61,12 +105,15 @@ def credentials(password, visible=True):
 
 
 if not db.execute("SELECT 1 FROM accounts WHERE role='coach'").fetchone():
-    admin_password = os.environ.get("LOPEZ_FIT_COACH_PASSWORD") or secrets.token_urlsafe(12)
+    admin_password = os.environ.get("LOPEZ_FIT_COACH_PASSWORD")
+    if DATABASE_URL and not admin_password:
+        raise SystemExit("Configura LOPEZ_FIT_COACH_PASSWORD en el primer arranque.")
+    admin_password = admin_password or secrets.token_urlsafe(12)
     if len(admin_password) < 12:
         raise SystemExit("LOPEZ_FIT_COACH_PASSWORD debe tener al menos 12 caracteres.")
     if "LOPEZ_FIT_COACH_PASSWORD" not in os.environ:
         (STATE / "coach-login.txt").write_text("Entrenador01\n" + admin_password + "\n")
-    with db:
+    with db.transaction():
         db.execute("INSERT INTO accounts VALUES (?,?,?,?,?,?,?)",
                    ("coach", "Entrenador01", *credentials(admin_password, False), None, None, "coach"))
         for student in json.loads((ROOT / "alumnos-iniciales.json").read_text()):
@@ -75,7 +122,16 @@ if not db.execute("SELECT 1 FROM accounts WHERE role='coach'").fetchone():
                         json.dumps(student["profile"], ensure_ascii=False), "student"))
 
 
+db.close()
+
+
 class Handler(BaseHTTPRequestHandler):
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        finally:
+            db.close()
+
     def reply(self, status, value, cookie=None):
         data = json.dumps(value, ensure_ascii=False).encode()
         self.send_response(status)
@@ -155,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.login(data)
         row, digest = self.account()
         if path == "/api/logout":
-            with db:
+            with db.transaction():
                 db.execute("DELETE FROM sessions WHERE token=?", (digest,))
             return self.reply(200, {}, "")
         if path == "/api/students":
@@ -178,7 +234,7 @@ class Handler(BaseHTTPRequestHandler):
         address = self.client_address[0]
         if len(failed_logins.get(address, ())) >= 20:
             return self.reply(429, {"error": "Demasiados intentos. Espera un minuto."})
-        row = db.execute("SELECT * FROM accounts WHERE username=?", (username,)).fetchone()
+        row = db.execute("SELECT * FROM accounts WHERE LOWER(username)=LOWER(?)", (username,)).fetchone()
         if row:
             valid = hmac.compare_digest(row["verifier"], verifier(password, row["verifier"].split(":")[0]))
         else:
@@ -189,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             failed_logins[address].append(now)
             return self.reply(401, {"error": "Usuario o clave incorrectos."})
         token = secrets.token_urlsafe(32)
-        with db:
+        with db.transaction():
             if row["legacy"]:
                 db.execute("UPDATE accounts SET username=?, secret=?, verifier=?, legacy=NULL WHERE id=?",
                            (username, *credentials(password), row["id"]))
@@ -215,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
                 profile = json.loads(source["profile"])
         profile["corto"] = name
         try:
-            with db:
+            with db.transaction():
                 if existing:
                     db.execute("UPDATE accounts SET username=?,secret=?,verifier=?,legacy=NULL,profile=? WHERE id=?",
                                (username,*credentials(password),json.dumps(profile),account_id))
@@ -223,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     db.execute("INSERT INTO accounts VALUES (?,?,?,?,?,?,?)",
                                (uuid.uuid4().hex,username,*credentials(password),None,json.dumps(profile),"student"))
-        except sqlite3.IntegrityError:
+        except integrity_error:
             return self.reply(409, {"error": "Ese usuario ya existe."})
         return self.reply(200, self.students())
 
