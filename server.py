@@ -330,7 +330,9 @@ class PushUnavailable(Exception):
 def push_gateway(action, account, **fields):
     payload = json.dumps({"account": account, **fields}).encode()
     request = Request(f"{PUSH_URL}/{action}", data=payload, headers={
-        "Authorization": f"Bearer {PUSH_TOKEN}", "Content-Type": "application/json",
+        "Authorization": f"Bearer {PUSH_TOKEN}",
+        "Content-Type": "application/json",
+        "User-Agent": "LopezFit-Notifications/1.0",
     })
     try:
         with urlopen(request, timeout=6) as response:
