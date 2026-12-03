@@ -206,6 +206,21 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .carga-ejercicio span{display:block}
 .dlg .carga-previa{margin-top:.65rem}
 .desmarcar-carga{margin-top:.8rem}
+.opciones-carga{border:0;min-width:0;margin:.9rem 0;padding:0}
+.opciones-carga legend{font-weight:750;margin-bottom:.35rem}
+.respuestas-carga{display:flex;flex-wrap:wrap;gap:.45rem}
+.dlg .opcion-carga{position:relative;display:block;flex:1;margin:0;text-align:center}
+.dlg .opcion-carga input{position:absolute;width:1px;height:1px;margin:0;padding:0;opacity:0}
+.opcion-carga span{display:grid;place-items:center;min-height:44px;padding:.3rem .6rem;border:2px solid currentColor;border-radius:8px;font-weight:700;cursor:pointer}
+.opcion-carga input:checked+span{outline:2px solid currentColor;outline-offset:2px;text-decoration:underline;text-underline-offset:.2em}
+.opcion-carga input:focus-visible+span{box-shadow:0 0 0 4px #005dc8}
+.valoracion-bien{background:#e2f6e8;color:#17552b}
+.valoracion-regular{background:#fff0c1;color:#624600}
+.valoracion-mal{background:#ffe5e5;color:#8f202a}
+.carga-ejercicio .valoracion-carga,.lista-registros li .valoracion-carga{display:inline-block;width:fit-content;margin-top:.25rem;padding:.1rem .5rem;border-radius:5px;font-weight:700}
+.lista-registros li .valoracion-bien{color:#17552b}
+.lista-registros li .valoracion-regular{color:#624600}
+.lista-registros li .valoracion-mal{color:#8f202a}
 #errorEntrenamiento:not(:empty){margin:.75rem 0 0;color:#fff}
 .controles-foto{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin:1rem 0}
 .marco-foto{width:72px;height:72px;display:grid;place-items:center;overflow:hidden;border-radius:50%;border:2px solid #fff;background:#fff;color:var(--accent);font-weight:800;font-size:1.55rem}
@@ -601,6 +616,21 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <label for="cargaActual">Peso utilizado hoy (kg)</label>
     <input id="cargaActual" inputmode="decimal" maxlength="20" aria-describedby="ayudaCarga">
     <p class="ayuda-editor" id="ayudaCarga">Puedes dejarlo en blanco si el ejercicio no lleva carga.</p>
+    <fieldset class="opciones-carga">
+      <legend>¿Hiciste todas las series?</legend>
+      <div class="respuestas-carga">
+        <label class="opcion-carga"><input type="radio" name="todasSeries" value="si" required><span>Sí</span></label>
+        <label class="opcion-carga"><input type="radio" name="todasSeries" value="no"><span>No</span></label>
+      </div>
+    </fieldset>
+    <fieldset class="opciones-carga">
+      <legend>¿Cómo te fue?</legend>
+      <div class="respuestas-carga">
+        <label class="opcion-carga"><input type="radio" name="valoracionEjercicio" value="good" required><span class="valoracion-bien">Bien</span></label>
+        <label class="opcion-carga"><input type="radio" name="valoracionEjercicio" value="fair"><span class="valoracion-regular">Regular</span></label>
+        <label class="opcion-carga"><input type="radio" name="valoracionEjercicio" value="poor"><span class="valoracion-mal">Mal</span></label>
+      </div>
+    </fieldset>
     <p class="err" id="errorCarga" role="alert"></p>
     <div class="row">
       <button class="btn" type="submit" id="guardarCarga">Guardar y marcar</button>
@@ -1465,6 +1495,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function nombreAlumno(alumno){return alumno.full_name||alumno.profile.corto;}
   function fechaCorta(fecha){return fecha.split('-').reverse().join('/');}
   function textoCarga(peso){return peso===null?'Sin carga anotada':formatoKg.format(peso)+' kg';}
+  var valoracionesCarga={good:{texto:'Bien',clase:'bien'},fair:{texto:'Regular',clase:'regular'},
+    poor:{texto:'Mal',clase:'mal'}};
+  function textoSeries(registro){
+    return registro.all_sets===true?'Todas las series':registro.all_sets===false?'Series incompletas':'';
+  }
   function idEjercicio(dia,index){return dia.idsEjercicios?.[index]||'inicial-'+dia.w+'-'+index;}
 
   function actualizarFicha(datos,reiniciarFecha){
@@ -1572,6 +1607,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         var linea=element('li');
         linea.append(element('strong',registro.name),element('span',fechaCorta(registro.training_date)
           +' · Rutina del '+semana[registro.weekday].toLowerCase()+' · '+textoCarga(registro.weight)));
+        var series=textoSeries(registro),valoracion=valoracionesCarga[registro.rating];
+        if(series)linea.append(element('span',series));
+        if(valoracion){
+          var etiqueta=element('span',valoracion.texto);
+          etiqueta.className='valoracion-carga valoracion-'+valoracion.clase;
+          linea.append(etiqueta);
+        }
         $('listaHistorial').append(linea);
       });
       siguienteHistorial=datos.next;
@@ -2269,7 +2311,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       if(accion==='rest'&&descansoActual!==descanso)return;
       var demora=descanso.fin-Date.now();
       if(accion==='rest'&&demora<=0)return;
-      await api('notifications/'+accion,{device:descanso.device,timer:descanso.id,delay:Math.min(descanso.duracion,Math.max(1,demora))});
+      await api('notifications/'+accion,{device:descanso.device,timer:descanso.id,
+        delay:Math.min(descanso.duracion,Math.max(1,demora)),ends_at:descanso.fin});
     }).catch(function(){
       if(accion==='rest'&&descansoActual===descanso){
         $('estadoDescanso').textContent='El aviso con la pantalla bloqueada no se pudo programar.';
@@ -2302,6 +2345,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function limpiarDescanso(){
     if(descansoActual){
       clearInterval(descansoActual.intervalo);
+      clearTimeout(descansoActual.vencimiento);
       if(Date.now()<descansoActual.fin)encolarAvisoDescanso('cancel-rest',descansoActual);
     }
     descansoActual=null;
@@ -2318,19 +2362,30 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('detenerAlarma').hidden=true;
   }
   function actualizarDescanso(){
-    if(!descansoActual)return;
-    var restante=Math.max(0,Math.ceil((descansoActual.fin-Date.now())/1000));
+    var descanso=descansoActual;
+    if(!descanso)return;
+    var restante=Math.max(0,Math.ceil((descanso.fin-Date.now())/1000));
     $('relojDescanso').textContent=Math.floor(restante/60)+':'+String(restante%60).padStart(2,'0');
-    if(restante===0){
-      clearInterval(descansoActual.intervalo);
-      $('cancelarDescanso').hidden=true;
-      $('detenerAlarma').hidden=!tonoDescanso;
-      $('estadoDescanso').textContent='Descanso terminado';
+    if(restante!==0||descanso.terminado)return;
+    descanso.terminado=true;
+    clearInterval(descanso.intervalo);
+    clearTimeout(descanso.vencimiento);
+    if(!document.hidden&&audioDescanso&&Date.now()-descanso.fin<1000){
+      if(audioDescanso.state==='running'){
+        if(!tonoDescanso||descanso.inicioAudio>audioDescanso.currentTime+.02){
+          apagarAlarma();
+          programarAlarma(descanso);
+        }
+      }else audioDescanso.resume().then(function(){programarAlarma(descanso);}).catch(function(){});
     }
+    $('cancelarDescanso').hidden=true;
+    $('detenerAlarma').hidden=!tonoDescanso;
+    $('estadoDescanso').textContent='Descanso terminado';
   }
   function programarAlarma(descanso){
-    if(descansoActual!==descanso)return;
+    if(descansoActual!==descanso||Date.now()-descanso.fin>=1000||tonoDescanso)return;
     var inicio=audioDescanso.currentTime+Math.max(0,(descanso.fin-Date.now())/1000);
+    descanso.inicioAudio=inicio;
     var fin=inicio+DURACION_ALARMA;
     var tono=audioDescanso.createOscillator(),volumen=audioDescanso.createGain();
     tono.type='triangle';
@@ -2338,7 +2393,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       tono.frequency.setValueAtTime(i%2===0?810:1110,inicio+i*.45);
     }
     volumen.gain.setValueAtTime(0,inicio);
-    volumen.gain.linearRampToValueAtTime(.38,inicio+.045);
+    volumen.gain.linearRampToValueAtTime(.38,inicio+.008);
     volumen.gain.setValueAtTime(.38,fin-.09);
     volumen.gain.linearRampToValueAtTime(0,fin);
     tono.connect(volumen);volumen.connect(audioDescanso.destination);
@@ -2350,13 +2405,15 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     };
     tonoDescanso=tono;
     tono.start(inicio);tono.stop(fin);
+    if(descanso.terminado)$('detenerAlarma').hidden=false;
   }
   function iniciarDescanso(boton){
     limpiarDescanso();
     var duracion=Number(boton.dataset.descanso)*1000;
-    var descanso={fin:Date.now()+duracion,duracion:duracion,boton:boton,intervalo:setInterval(actualizarDescanso,200),
+    var descanso={fin:Date.now()+duracion,duracion:duracion,boton:boton,intervalo:setInterval(actualizarDescanso,100),
       device:dispositivoPush,id:dispositivoPush?crypto.randomUUID():null};
     descansoActual=descanso;
+    descanso.vencimiento=setTimeout(actualizarDescanso,Math.max(0,descanso.fin-Date.now()));
     $('marcoReloj').hidden=false;$('cancelarDescanso').hidden=false;
     actualizarDescanso();
     encolarAvisoDescanso('rest',descanso);
@@ -2371,6 +2428,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   }
   document.querySelectorAll('[data-descanso]').forEach(function(boton){
     boton.onclick=function(){iniciarDescanso(boton);};
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden)return;
+    if(descansoActual&&Date.now()-descansoActual.fin>=1000)apagarAlarma();
+    actualizarDescanso();
   });
   $('cancelarDescanso').onclick=function(){
     var boton=descansoActual?.boton;
@@ -2404,10 +2466,14 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     ejercicioActivo={id:id,index:index};
     $('nombreCarga').textContent=dia.e[index][0];
     $('ultimaCarga').textContent=anterior
-      ? 'Última vez: '+textoCarga(anterior.kg)+' · '+fechaCorta(anterior.date)
+      ? 'Última vez: '+[textoCarga(anterior.kg),fechaCorta(anterior.date),textoSeries(anterior),
+          valoracionesCarga[anterior.rating]?.texto].filter(Boolean).join(' · ')
       : 'Última vez: sin registro previo';
     $('cargaActual').value=actual?.kg!=null?String(actual.kg).replace('.',','):'';
-    $('guardarCarga').textContent=actual?'Guardar carga':'Guardar y marcar';
+    var controles=$('formCarga').elements;
+    controles.todasSeries.value=actual?.all_sets===true?'si':actual?.all_sets===false?'no':'';
+    controles.valoracionEjercicio.value=actual?.rating||'';
+    $('guardarCarga').textContent=actual?'Guardar cambios':'Guardar ejercicio';
     $('desmarcarCarga').hidden=!actual;
     $('errorCarga').textContent='';
     dialogoCarga.showModal();
@@ -2419,14 +2485,21 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('formCarga').reset();
   });
   async function guardarCarga(done){
+    if(guardandoCarga||!ejercicioActivo)return;
     var ejercicio=ejercicioActivo,atleta=user;
     guardandoCarga=true;
     ['guardarCarga','cancelarCarga','desmarcarCarga'].forEach(function(id){$(id).disabled=true;});
     $('errorCarga').textContent='';
     try{
-      var datos=await api('training-load',{
+      var registro={
         exercise:ejercicio.id,date:cargasEntrenamiento.date,kg:$('cargaActual').value,done:done
-      });
+      };
+      if(done){
+        var controles=$('formCarga').elements;
+        registro.all_sets=controles.todasSeries.value==='si';
+        registro.rating=controles.valoracionEjercicio.value;
+      }
+      var datos=await api('training-load',registro);
       if(user!==atleta)return;
       cargasEntrenamiento=datos;
       dialogoCarga.close();
@@ -2483,14 +2556,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('lista').innerHTML=d.e.map(function(x,i){
       var id=idEjercicio(d,i);
       var hoy=cargasEntrenamiento.current[id],anterior=cargasEntrenamiento.previous[id];
-      var ok=Boolean(hoy);
+      var registrado=Boolean(hoy),ok=registrado&&hoy.all_sets!==false;
       if(ok)completados++;
+      var series=hoy?textoSeries(hoy):'',valoracion=valoracionesCarga[hoy?.rating];
       var cargas='<div class="carga-ejercicio"><span>Última vez: '
         +escapeHtml(anterior?textoCarga(anterior.kg):'sin registro previo')
-        +'</span><span>Hoy: '+escapeHtml(hoy?textoCarga(hoy.kg):'pendiente')+'</span></div>';
-      return '<div class="ex'+(ok?' done':'')+'"><span class="n">'+('0'+(i+1)).slice(-2)+'</span><div><h4>'+escapeHtml(x[0])+'</h4>'+(x[1]?'<div class="nota">'+escapeHtml(x[1])+'</div>':'')+'<div class="chips"><span class="chip">'+x[2]+' series</span><span class="chip">'+escapeHtml(reps(x[3]))+'</span><span class="chip">Descanso '+escapeHtml(x[4])+'</span></div>'+cargas+'</div><button class="chk" type="button" data-i="'+i+'" aria-pressed="'+ok+'" aria-haspopup="dialog" aria-label="'+(ok?'Editar registro de ':'Registrar ')+escapeHtml(x[0])+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button></div>';
+        +'</span><span>Hoy: '+escapeHtml(hoy?textoCarga(hoy.kg):'pendiente')+'</span>'
+        +(series?'<span>'+series+'</span>':'')
+        +(valoracion?'<span class="valoracion-carga valoracion-'+valoracion.clase+'">'+valoracion.texto+'</span>':'')+'</div>';
+      return '<div class="ex'+(ok?' done':'')+'"><span class="n">'+('0'+(i+1)).slice(-2)+'</span><div><h4>'+escapeHtml(x[0])+'</h4>'+(x[1]?'<div class="nota">'+escapeHtml(x[1])+'</div>':'')+'<div class="chips"><span class="chip">'+x[2]+' series</span><span class="chip">'+escapeHtml(reps(x[3]))+'</span><span class="chip">Descanso '+escapeHtml(x[4])+'</span></div>'+cargas+'</div><button class="chk" type="button" data-i="'+i+'" aria-pressed="'+registrado+'" aria-haspopup="dialog" aria-label="'+(registrado?'Editar registro de ':'Registrar ')+escapeHtml(x[0])+'"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="'+(ok?'M5 12.5l4.5 4.5L19 7':'M5 12h14')+'"/></svg></button></div>';
     }).join('');
-    $('ptxt').textContent=completados+' de '+d.e.length+' hechos';
+    $('ptxt').textContent=completados+' de '+d.e.length+' completos';
     $('pbar').style.width=(100*completados/d.e.length)+'%';
   }
   $('tabs').onclick=function(e){var b=e.target.closest('.tab');if(b){day=+b.dataset.i;render();}};

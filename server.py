@@ -107,9 +107,18 @@ with db.transaction():
     )""")
     db.execute("""CREATE TABLE IF NOT EXISTS exercise_loads (
         account TEXT NOT NULL, exercise TEXT NOT NULL, training_date TEXT NOT NULL,
-        name TEXT NOT NULL, weekday INTEGER NOT NULL, weight INTEGER,
+        name TEXT NOT NULL, weekday INTEGER NOT NULL, weight INTEGER, all_sets INTEGER, rating TEXT,
         PRIMARY KEY (account, exercise, training_date)
     )""")
+    if DATABASE_URL:
+        db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS all_sets INTEGER")
+        db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS rating TEXT")
+    else:
+        exercise_columns = {column["name"] for column in db.execute("PRAGMA table_info(exercise_loads)")}
+        if "all_sets" not in exercise_columns:
+            db.execute("ALTER TABLE exercise_loads ADD COLUMN all_sets INTEGER")
+        if "rating" not in exercise_columns:
+            db.execute("ALTER TABLE exercise_loads ADD COLUMN rating TEXT")
     db.execute("""CREATE INDEX IF NOT EXISTS exercise_loads_history
                   ON exercise_loads (account, training_date DESC, exercise)""")
     db.execute(f"""CREATE TABLE IF NOT EXISTS profile_photos (
@@ -923,6 +932,7 @@ class Handler(BaseHTTPRequestHandler):
     def notification_action(self, action, account, digest, data):
         if not PUSH_CONFIGURED:
             return self.reply(503, {"error": "Las notificaciones todavía no están configuradas."})
+        received_at = int(time.time() * 1000)
         try:
             with db.transaction():
                 if not self.lock_account(account) or not self.account()[0]:
@@ -948,12 +958,20 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute("DELETE FROM notification_devices WHERE account=? AND device=?", (account, device))
                 elif action in {"rest", "cancel-rest"}:
                     timer = data.get("timer")
-                    delay = data.get("delay", 0)
                     if not isinstance(timer, str) or not re.fullmatch(r"[a-f0-9-]{36}", timer):
                         return self.reply(400, {"error": "Temporizador inválido."})
-                    if action == "rest" and (type(delay) is not int or not 1 <= delay <= 105_000):
-                        return self.reply(400, {"error": "Tiempo de descanso inválido."})
-                    push_gateway(action, account, device=device, timer=timer, delay=delay)
+                    if action == "rest":
+                        delay = data.get("delay")
+                        if type(delay) is not int or not 1 <= delay <= 105_000:
+                            return self.reply(400, {"error": "Tiempo de descanso inválido."})
+                        ends_at = received_at + delay
+                        client_deadline = data.get("ends_at")
+                        if (type(client_deadline) is int and received_at - 1000 <= client_deadline <= ends_at
+                                and ends_at - client_deadline <= 5000):
+                            ends_at = client_deadline
+                        push_gateway(action, account, device=device, timer=timer, delay=delay, ends_at=ends_at)
+                    else:
+                        push_gateway(action, account, device=device, timer=timer)
                 else:
                     return self.reply(404, {"error": "Página no encontrada."})
             return self.reply(200, {})
@@ -1182,21 +1200,23 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, self.student_record(account))
 
     def student_history(self, account, offset):
-        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight FROM exercise_loads
+        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight, all_sets, rating FROM exercise_loads
                              WHERE account=? ORDER BY training_date DESC, exercise LIMIT ? OFFSET ?""",
                           (account, HISTORY_PAGE_SIZE + 1, offset)).fetchall()
         return {
-            "loads": [{**dict(row), "weight": measurement(row["weight"])} for row in rows[:HISTORY_PAGE_SIZE]],
+            "loads": [{**dict(row), "weight": measurement(row["weight"]),
+                       "all_sets": None if row["all_sets"] is None else bool(row["all_sets"])}
+                      for row in rows[:HISTORY_PAGE_SIZE]],
             "next": offset + HISTORY_PAGE_SIZE if len(rows) > HISTORY_PAGE_SIZE else None,
         }
 
     def training_loads(self, student, training_date=None):
         day = training_date or today().isoformat()
-        loads = db.execute("""SELECT exercise, training_date, weight FROM exercise_loads
+        loads = db.execute("""SELECT exercise, training_date, weight, all_sets, rating FROM exercise_loads
                              WHERE account=? AND training_date=?
                              UNION ALL
-                             SELECT exercise, training_date, weight FROM (
-                                 SELECT exercise, training_date, weight, ROW_NUMBER() OVER (
+                             SELECT exercise, training_date, weight, all_sets, rating FROM (
+                                 SELECT exercise, training_date, weight, all_sets, rating, ROW_NUMBER() OVER (
                                      PARTITION BY exercise ORDER BY training_date DESC
                                  ) AS rank_in_history
                                  FROM exercise_loads WHERE account=? AND training_date<?
@@ -1205,7 +1225,9 @@ class Handler(BaseHTTPRequestHandler):
         current, previous = {}, {}
         for row in loads:
             target = current if row["training_date"] == day else previous
-            target[row["exercise"]] = {"date": row["training_date"], "kg": measurement(row["weight"])}
+            target[row["exercise"]] = {"date": row["training_date"], "kg": measurement(row["weight"]),
+                                       "all_sets": None if row["all_sets"] is None else bool(row["all_sets"]),
+                                       "rating": row["rating"]}
         return {"date": day, "current": current, "previous": previous}
 
     def save_training_load(self, student, data):
@@ -1220,6 +1242,12 @@ class Handler(BaseHTTPRequestHandler):
         done = data.get("done")
         if type(done) is not bool:
             return self.reply(400, {"error": "Confirma si completaste el ejercicio."})
+        all_sets, rating = None, None
+        if done and ("all_sets" in data or "rating" in data):
+            all_sets, rating = data.get("all_sets"), data.get("rating")
+            if type(all_sets) is not bool or not isinstance(rating, str) or rating not in {"good", "fair", "poor"}:
+                return self.reply(400, {"error": "Indica si hiciste todas las series y cómo te fue."})
+            all_sets = int(all_sets)
         try:
             kg = numeric_measurement(data.get("kg"), 0, 10000, optional=True) if done else None
         except ValueError as error:
@@ -1227,10 +1255,13 @@ class Handler(BaseHTTPRequestHandler):
         day, entry = match
         with db.transaction():
             if done:
-                db.execute("""INSERT INTO exercise_loads (account, exercise, training_date, name, weekday, weight)
-                              VALUES (?,?,?,?,?,?) ON CONFLICT (account, exercise, training_date)
-                              DO UPDATE SET name=excluded.name, weekday=excluded.weekday, weight=excluded.weight""",
-                           (student["id"], exercise, training_date, entry[0], day["w"], kg))
+                db.execute("""INSERT INTO exercise_loads
+                              (account, exercise, training_date, name, weekday, weight, all_sets, rating)
+                              VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (account, exercise, training_date)
+                              DO UPDATE SET name=excluded.name, weekday=excluded.weekday, weight=excluded.weight,
+                                  all_sets=COALESCE(excluded.all_sets, exercise_loads.all_sets),
+                                  rating=COALESCE(excluded.rating, exercise_loads.rating)""",
+                           (student["id"], exercise, training_date, entry[0], day["w"], kg, all_sets, rating))
             else:
                 db.execute("DELETE FROM exercise_loads WHERE account=? AND exercise=? AND training_date=?",
                            (student["id"], exercise, training_date))

@@ -3,6 +3,7 @@ import { nextReminder } from './horario.js';
 
 const ACTIONS = new Set(['subscribe', 'unsubscribe', 'schedule', 'enable', 'purge', 'rest', 'cancel-rest']);
 const LATE_LIMIT = 120_000;
+const REST_LATE_LIMIT = 20_000;
 
 function validToken(sent, expected) {
   if (typeof expected !== 'string' || sent.length !== expected.length) return false;
@@ -69,7 +70,11 @@ export class AthleteNotifications {
         state.reminder = nextReminder(state.slots, now);
       } else if (action === 'rest') {
         if (state.disabled || !state.devices[data.device]) return new Response('Subscription missing', { status: 404 });
-        state.rest[data.device] = { id: data.timer, at: now + data.delay };
+        const deadline = Number.isSafeInteger(data.ends_at) ? data.ends_at : now + data.delay;
+        if (!Number.isSafeInteger(deadline) || deadline > now + 106_000 || deadline <= now - REST_LATE_LIMIT) {
+          return new Response('Invalid timer deadline', { status: 400 });
+        }
+        state.rest[data.device] = { id: data.timer, at: deadline };
       } else if (action === 'cancel-rest') {
         if (state.rest[data.device]?.id === data.timer) delete state.rest[data.device];
       }
@@ -97,7 +102,7 @@ export class AthleteNotifications {
     if (!subscription) return;
     try {
       const payload = await buildPushPayload(
-        { data: JSON.stringify(message), options: { ttl: 60, urgency: 'high' } },
+        { data: JSON.stringify(message), options: { ttl: message.tag.startsWith('descanso-') ? 20 : 60, urgency: 'high' } },
         subscription,
         this.vapid,
       );
@@ -107,8 +112,11 @@ export class AthleteNotifications {
       if (response.status === 404 || response.status === 410) {
         delete state.devices[device];
         delete state.rest[device];
-      } else if (!response.ok) {
-        console.warn('Push rejected', response.status);
+      }
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        const reason = typeof detail?.reason === 'string' && /^[a-zA-Z]{1,48}$/.test(detail.reason) ? detail.reason : '';
+        console.warn('Push rejected', response.status, reason);
       }
     } catch (error) {
       console.warn('Push delivery failed', error.name);
@@ -143,11 +151,12 @@ export class AthleteNotifications {
 
       for (const [device, timer] of Object.entries(state.rest)) {
         if (timer.at > now) continue;
-        if (now - timer.at < LATE_LIMIT) {
+        if (now - timer.at < REST_LATE_LIMIT) {
           outgoing.push({ device, message: {
             title: '¡Descanso terminado!',
-            body: 'Han pasado 1:30. ¡Vamos con la siguiente serie!',
+            body: '¡Vamos con la siguiente serie!',
             tag: 'descanso-' + timer.id,
+            deadline: timer.at,
           } });
         }
         delete state.rest[device];
