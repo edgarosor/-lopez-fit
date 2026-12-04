@@ -108,17 +108,21 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS exercise_loads (
         account TEXT NOT NULL, exercise TEXT NOT NULL, training_date TEXT NOT NULL,
         name TEXT NOT NULL, weekday INTEGER NOT NULL, weight INTEGER, all_sets INTEGER, rating TEXT,
+        repetitions INTEGER,
         PRIMARY KEY (account, exercise, training_date)
     )""")
     if DATABASE_URL:
         db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS all_sets INTEGER")
         db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS rating TEXT")
+        db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS repetitions INTEGER")
     else:
         exercise_columns = {column["name"] for column in db.execute("PRAGMA table_info(exercise_loads)")}
         if "all_sets" not in exercise_columns:
             db.execute("ALTER TABLE exercise_loads ADD COLUMN all_sets INTEGER")
         if "rating" not in exercise_columns:
             db.execute("ALTER TABLE exercise_loads ADD COLUMN rating TEXT")
+        if "repetitions" not in exercise_columns:
+            db.execute("ALTER TABLE exercise_loads ADD COLUMN repetitions INTEGER")
     db.execute("""CREATE INDEX IF NOT EXISTS exercise_loads_history
                   ON exercise_loads (account, training_date DESC, exercise)""")
     db.execute(f"""CREATE TABLE IF NOT EXISTS profile_photos (
@@ -1200,7 +1204,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, self.student_record(account))
 
     def student_history(self, account, offset):
-        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight, all_sets, rating FROM exercise_loads
+        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight, all_sets, rating, repetitions
+                             FROM exercise_loads
                              WHERE account=? ORDER BY training_date DESC, exercise LIMIT ? OFFSET ?""",
                           (account, HISTORY_PAGE_SIZE + 1, offset)).fetchall()
         return {
@@ -1212,11 +1217,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def training_loads(self, student, training_date=None):
         day = training_date or today().isoformat()
-        loads = db.execute("""SELECT exercise, training_date, weight, all_sets, rating FROM exercise_loads
+        loads = db.execute("""SELECT exercise, training_date, weight, all_sets, rating, repetitions FROM exercise_loads
                              WHERE account=? AND training_date=?
                              UNION ALL
-                             SELECT exercise, training_date, weight, all_sets, rating FROM (
-                                 SELECT exercise, training_date, weight, all_sets, rating, ROW_NUMBER() OVER (
+                             SELECT exercise, training_date, weight, all_sets, rating, repetitions FROM (
+                                 SELECT exercise, training_date, weight, all_sets, rating, repetitions, ROW_NUMBER() OVER (
                                      PARTITION BY exercise ORDER BY training_date DESC
                                  ) AS rank_in_history
                                  FROM exercise_loads WHERE account=? AND training_date<?
@@ -1227,7 +1232,7 @@ class Handler(BaseHTTPRequestHandler):
             target = current if row["training_date"] == day else previous
             target[row["exercise"]] = {"date": row["training_date"], "kg": measurement(row["weight"]),
                                        "all_sets": None if row["all_sets"] is None else bool(row["all_sets"]),
-                                       "rating": row["rating"]}
+                                       "rating": row["rating"], "repetitions": row["repetitions"]}
         return {"date": day, "current": current, "previous": previous}
 
     def save_training_load(self, student, data):
@@ -1248,6 +1253,9 @@ class Handler(BaseHTTPRequestHandler):
             if type(all_sets) is not bool or not isinstance(rating, str) or rating not in {"good", "fair", "poor"}:
                 return self.reply(400, {"error": "Indica si hiciste todas las series y cómo te fue."})
             all_sets = int(all_sets)
+        repetitions = data.get("repetitions")
+        if done and repetitions is not None and (type(repetitions) is not int or not 0 <= repetitions <= 99_999):
+            return self.reply(400, {"error": "Introduce un total de repeticiones entre 0 y 99.999."})
         try:
             kg = numeric_measurement(data.get("kg"), 0, 10000, optional=True) if done else None
         except ValueError as error:
@@ -1256,12 +1264,14 @@ class Handler(BaseHTTPRequestHandler):
         with db.transaction():
             if done:
                 db.execute("""INSERT INTO exercise_loads
-                              (account, exercise, training_date, name, weekday, weight, all_sets, rating)
-                              VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (account, exercise, training_date)
+                              (account, exercise, training_date, name, weekday, weight, all_sets, rating, repetitions)
+                              VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (account, exercise, training_date)
                               DO UPDATE SET name=excluded.name, weekday=excluded.weekday, weight=excluded.weight,
                                   all_sets=COALESCE(excluded.all_sets, exercise_loads.all_sets),
-                                  rating=COALESCE(excluded.rating, exercise_loads.rating)""",
-                           (student["id"], exercise, training_date, entry[0], day["w"], kg, all_sets, rating))
+                                  rating=COALESCE(excluded.rating, exercise_loads.rating),
+                                  repetitions=CASE WHEN ? THEN excluded.repetitions ELSE exercise_loads.repetitions END""",
+                           (student["id"], exercise, training_date, entry[0], day["w"], kg, all_sets, rating,
+                            repetitions, "repetitions" in data))
             else:
                 db.execute("DELETE FROM exercise_loads WHERE account=? AND exercise=? AND training_date=?",
                            (student["id"], exercise, training_date))
