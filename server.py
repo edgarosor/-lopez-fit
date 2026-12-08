@@ -966,7 +966,7 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(400, {"error": "Temporizador inválido."})
                     if action == "rest":
                         delay = data.get("delay")
-                        if type(delay) is not int or not 1 <= delay <= 105_000:
+                        if type(delay) is not int or not 1 <= delay <= 120_000:
                             return self.reply(400, {"error": "Tiempo de descanso inválido."})
                         ends_at = received_at + delay
                         client_deadline = data.get("ends_at")

@@ -71,7 +71,7 @@ export class AthleteNotifications {
       } else if (action === 'rest') {
         if (state.disabled || !state.devices[data.device]) return new Response('Subscription missing', { status: 404 });
         const deadline = Number.isSafeInteger(data.ends_at) ? data.ends_at : now + data.delay;
-        if (!Number.isSafeInteger(deadline) || deadline > now + 106_000 || deadline <= now - REST_LATE_LIMIT) {
+        if (!Number.isSafeInteger(deadline) || deadline > now + 121_000 || deadline <= now - REST_LATE_LIMIT) {
           return new Response('Invalid timer deadline', { status: 400 });
         }
         state.rest[data.device] = { id: data.timer, at: deadline };
