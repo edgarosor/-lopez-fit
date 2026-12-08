@@ -100,24 +100,27 @@ export class AthleteNotifications {
   async notify(state, device, message) {
     const subscription = state.devices[device];
     if (!subscription) return;
+    const isRest = message.tag.startsWith('descanso-');
     try {
       const payload = await buildPushPayload(
-        { data: JSON.stringify(message), options: { ttl: message.tag.startsWith('descanso-') ? 20 : 60, urgency: 'high' } },
+        { data: JSON.stringify(message), options: { ttl: isRest ? 20 : 60, urgency: 'high' } },
         subscription,
         this.vapid,
       );
       const response = await fetch(subscription.endpoint, {
-        ...payload, redirect: 'error', signal: AbortSignal.timeout(7000),
+        ...payload, redirect: 'manual', signal: AbortSignal.timeout(7000),
       });
+      if (response.ok) {
+        if (isRest) console.info('Rest push accepted', response.status);
+        return;
+      }
       if (response.status === 404 || response.status === 410) {
         delete state.devices[device];
         delete state.rest[device];
       }
-      if (!response.ok) {
-        const detail = await response.json().catch(() => null);
-        const reason = typeof detail?.reason === 'string' && /^[a-zA-Z]{1,48}$/.test(detail.reason) ? detail.reason : '';
-        console.warn('Push rejected', response.status, reason);
-      }
+      const detail = await response.json().catch(() => null);
+      const reason = typeof detail?.reason === 'string' && /^[a-zA-Z]{1,48}$/.test(detail.reason) ? detail.reason : '';
+      console.warn('Push rejected', response.status, reason);
     } catch (error) {
       console.warn('Push delivery failed', error.name);
     }
