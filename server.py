@@ -27,6 +27,7 @@ from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 DATABASE_URL = os.environ.get("DATABASE_URL")
+STAFF_ROLES = {"coach", "owner"}
 PUSH_URL = os.environ.get("PUSH_GATEWAY_URL", "").rstrip("/")
 PUSH_TOKEN = os.environ.get("PUSH_GATEWAY_TOKEN", "")
 PUSH_KEY = os.environ.get("PUSH_VAPID_PUBLIC_KEY", "")
@@ -135,6 +136,9 @@ with db.transaction():
         id TEXT PRIMARY KEY, name TEXT NOT NULL, profile TEXT NOT NULL
     )""")
     db.execute("""CREATE TABLE IF NOT EXISTS disabled_athletes (
+        account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS disabled_coaches (
         account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
     )""")
     db.execute("""CREATE TABLE IF NOT EXISTS athlete_billing (
@@ -333,6 +337,14 @@ if not db.execute("SELECT 1 FROM accounts WHERE role='coach'").fetchone():
                         json.dumps(student["profile"], ensure_ascii=False), "student"))
 
 
+owner_password = os.environ.get("LOPEZ_FIT_OWNER_PASSWORD")
+if owner_password and not db.execute("SELECT 1 FROM accounts WHERE role='owner'").fetchone():
+    if not 12 <= len(owner_password) <= 128:
+        raise SystemExit("LOPEZ_FIT_OWNER_PASSWORD debe tener entre 12 y 128 caracteres.")
+    with db.transaction():
+        db.execute("""INSERT INTO accounts VALUES (?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING""",
+                   ("owner", "Programador01", *credentials(owner_password, False), None, None, "owner"))
+
 db.close()
 
 
@@ -434,6 +446,7 @@ class Handler(BaseHTTPRequestHandler):
         row = db.execute("""SELECT accounts.* FROM accounts JOIN sessions ON accounts.id=sessions.account
                             WHERE sessions.token=? AND sessions.expires>?
                             AND NOT EXISTS (SELECT 1 FROM disabled_athletes WHERE account=accounts.id)
+                            AND NOT EXISTS (SELECT 1 FROM disabled_coaches WHERE account=accounts.id)
                          """, (digest, int(time.time()))).fetchone()
         return row, digest
 
@@ -451,6 +464,7 @@ class Handler(BaseHTTPRequestHandler):
             info["billing"] = self.billing_info(row["id"])
             completed = db.execute("SELECT 1 FROM athlete_onboarding WHERE account=?", (row["id"],)).fetchone()
             info["first_access"] = completed is None
+        if row["role"] in {"student", "coach"}:
             info["push_public_key"] = PUSH_KEY if PUSH_CONFIGURED else None
         return info
 
@@ -486,17 +500,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, self.session_info(row) if row else None)
         if path == "/api/students":
             row, _ = self.account()
-            if not row or row["role"] != "coach":
+            if not row or row["role"] not in STAFF_ROLES:
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.students())
+        if path == "/api/coaches":
+            row, _ = self.account()
+            if not row or row["role"] != "owner":
+                return self.reply(403, {"error": "Acceso reservado al administrador."})
+            return self.reply(200, self.coaches())
         if path == "/api/coach-notice":
             row, _ = self.account()
-            if not row or row["role"] != "coach":
+            if not row or row["role"] not in STAFF_ROLES:
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
-            athlete = self.student_row(parse_qs(url.query).get("id", [""])[0])
-            if not athlete:
-                return self.reply(404, {"error": "Atleta no encontrado."})
-            return self.reply(200, {"templates": self.notice_templates(athlete)})
+            account = parse_qs(url.query).get("id", [""])[0]
+            recipient = db.execute("SELECT * FROM accounts WHERE id=?", (account,)).fetchone()
+            if not self.can_notify(row, recipient):
+                return self.reply(404, {"error": "Cuenta no encontrada."})
+            return self.reply(200, {"templates": self.notice_templates(recipient)})
         if path == "/api/billing":
             row, _ = self.account()
             target = parse_qs(url.query).get("id", [""])[0]
@@ -509,7 +529,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, self.coach_billing(target))
         if path == "/api/routine-templates":
             row, _ = self.account()
-            if not row or row["role"] != "coach":
+            if not row or row["role"] not in STAFF_ROLES:
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.routine_templates())
         if path == "/api/training-schedule":
@@ -525,13 +545,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/profile-photo":
             row, _ = self.account()
             target = parse_qs(url.query).get("id", [""])[0]
-            if not row or (row["role"] != "coach" and target != row["id"]):
+            if not row or (row["role"] not in STAFF_ROLES and target != row["id"]):
                 return self.reply(403, {"error": "Tu cuenta no tiene acceso a esta foto."})
             return self.profile_photo(target)
         if path in {"/api/student-record", "/api/student-history", "/api/training-loads"}:
             row, _ = self.account()
-            required_role = "student" if path == "/api/training-loads" else "coach"
-            if not row or row["role"] != required_role:
+            allowed_roles = {"student"} if path == "/api/training-loads" else STAFF_ROLES
+            if not row or row["role"] not in allowed_roles:
                 return self.reply(403, {"error": "Tu cuenta no tiene acceso a estos datos."})
             if path == "/api/training-loads":
                 return self.reply(200, self.training_loads(row))
@@ -584,15 +604,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.login(data)
         row, digest = self.account()
         if path == "/api/logout":
-            if row and row["role"] == "student":
+            if row and row["role"] in {"student", "coach"}:
                 self.logout_notifications(row["id"], digest)
             with db.transaction():
                 db.execute("DELETE FROM sessions WHERE token=?", (digest,))
             return self.reply(200, {}, "")
         if path.startswith("/api/notifications/"):
-            if not row or row["role"] != "student":
-                return self.reply(403, {"error": "Inicia sesión como atleta."})
-            return self.notification_action(path.removeprefix("/api/notifications/"), row["id"], digest, data)
+            action = path.removeprefix("/api/notifications/")
+            if not row or (row["role"] != "student" and not (row["role"] == "coach" and action in {"subscribe", "unsubscribe"})):
+                return self.reply(403, {"error": "Tu cuenta no tiene acceso a esta acción."})
+            return self.notification_action(action, row, digest, data)
         if path == "/api/onboarding":
             if not row or row["role"] != "student":
                 return self.reply(403, {"error": "Solo el atleta puede preparar su cuenta."})
@@ -607,7 +628,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.save_training_load(row, data)
         coach_actions = {
             "/api/students": self.save_student,
-            "/api/coach-notice": self.send_coach_notice,
+            "/api/coach-notice": lambda values: self.send_coach_notice(row, values),
             "/api/student-record": self.save_student_record,
             "/api/body-weight": self.save_body_weight,
             "/api/routine": self.save_routine,
@@ -619,8 +640,16 @@ class Handler(BaseHTTPRequestHandler):
             "/api/remove-athlete": self.remove_athlete,
             "/api/coach-account": lambda values: self.save_coach_account(row, values),
         }
+        owner_actions = {"/api/coaches": self.save_managed_coach, "/api/coach-access": self.set_coach_access}
+        if path in owner_actions:
+            if not row or row["role"] != "owner":
+                return self.reply(403, {"error": "Acceso reservado al administrador."})
+            try:
+                return owner_actions[path](data)
+            except PushUnavailable as error:
+                return self.reply(503, {"error": str(error)})
         if path in coach_actions:
-            if not row or row["role"] != "coach":
+            if not row or row["role"] not in STAFF_ROLES:
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             try:
                 return coach_actions[path](data)
@@ -660,8 +689,9 @@ class Handler(BaseHTTPRequestHandler):
             locked = self.lock_account(row["id"])
             if not locked or locked["verifier"] != row["verifier"] or locked["legacy"] != row["legacy"]:
                 return self.reply(401, {"error": "La cuenta cambió. Vuelve a iniciar sesión."})
-            if db.execute("SELECT 1 FROM disabled_athletes WHERE account=?", (row["id"],)).fetchone():
-                return self.reply(403, {"error": "Tu cuenta está desactivada. Contacta con tu entrenador."})
+            if self.access_disabled(row):
+                contact = "tu entrenador" if row["role"] == "student" else "el administrador"
+                return self.reply(403, {"error": f"Tu cuenta está desactivada. Contacta con {contact}."})
             row = locked
             if row["legacy"]:
                 db.execute("UPDATE accounts SET username=?, secret=?, verifier=?, legacy=NULL WHERE id=?",
@@ -701,10 +731,79 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 if result.rowcount == 0:
                     return self.reply(409, {"error": "La cuenta ya cambió. Vuelve a iniciar sesión."})
-                db.execute("DELETE FROM sessions WHERE account=?", (coach["id"],))
+                self.revoke_staff_sessions(coach["id"])
         except integrity_error:
             return self.reply(409, {"error": "Ese usuario ya existe."})
         return self.reply(200, {"username": username}, "")
+
+    def coaches(self):
+        rows = db.execute("""SELECT accounts.id, accounts.username, accounts.profile,
+                                    disabled_coaches.account AS disabled
+                             FROM accounts LEFT JOIN disabled_coaches ON disabled_coaches.account=accounts.id
+                             WHERE role='coach' ORDER BY LOWER(accounts.username), accounts.id""").fetchall()
+        return [{"id": row["id"], "username": row["username"], "name": self.staff_name(row),
+                 "enabled": row["disabled"] is None} for row in rows]
+
+    def staff_name(self, row):
+        profile = json.loads(row["profile"]) if row["profile"] else {}
+        return profile.get("corto") or row["username"]
+
+    def access_disabled(self, row):
+        if row["role"] not in {"coach", "student"}:
+            return False
+        table = "disabled_coaches" if row["role"] == "coach" else "disabled_athletes"
+        return db.execute(f"SELECT 1 FROM {table} WHERE account=?", (row["id"],)).fetchone() is not None
+
+    def revoke_staff_sessions(self, account):
+        if self.has_notification_devices(account):
+            push_gateway("purge", account)
+        db.execute("DELETE FROM notification_devices WHERE account=?", (account,))
+        db.execute("DELETE FROM sessions WHERE account=?", (account,))
+
+    def save_managed_coach(self, data):
+        account = data.get("id", "")
+        username, name, password = data.get("username"), data.get("name"), data.get("password", "")
+        if not isinstance(account, str) or (account and not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", account)):
+            return self.reply(400, {"error": "Elige un entrenador."})
+        if (not isinstance(username, str) or not 1 <= len(username.strip()) <= 64
+                or any(ord(char) < 32 for char in username)
+                or not isinstance(name, str) or not 1 <= len(name.strip()) <= 100 or "\x00" in name):
+            return self.reply(400, {"error": "Revisa el nombre y el usuario del entrenador."})
+        if not isinstance(password, str) or ((password or not account) and not 12 <= len(password) <= 128):
+            return self.reply(400, {"error": "La clave debe tener entre 12 y 128 caracteres."})
+        username = username.strip()
+        profile = json.dumps({"corto": name.strip()}, ensure_ascii=False)
+        try:
+            with db.transaction():
+                if account:
+                    coach = self.lock_account(account)
+                    if not coach or coach["role"] != "coach":
+                        return self.reply(404, {"error": "Entrenador no encontrado."})
+                    db.execute("UPDATE accounts SET username=?, profile=?, verifier=? WHERE id=?",
+                               (username, profile, verifier(password) if password else coach["verifier"], account))
+                    if password or username != coach["username"]:
+                        self.revoke_staff_sessions(account)
+                else:
+                    db.execute("INSERT INTO accounts VALUES (?,?,?,?,?,?,?)",
+                               (uuid.uuid4().hex, username, *credentials(password, False), None, profile, "coach"))
+        except integrity_error:
+            return self.reply(409, {"error": "Ese usuario ya existe."})
+        return self.reply(200, self.coaches())
+
+    def set_coach_access(self, data):
+        account, enabled = data.get("id"), data.get("enabled")
+        if not isinstance(account, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", account) or type(enabled) is not bool:
+            return self.reply(400, {"error": "Revisa el entrenador y el estado de acceso."})
+        with db.transaction():
+            coach = self.lock_account(account)
+            if not coach or coach["role"] != "coach":
+                return self.reply(404, {"error": "Entrenador no encontrado."})
+            if enabled:
+                db.execute("DELETE FROM disabled_coaches WHERE account=?", (account,))
+            else:
+                db.execute("INSERT INTO disabled_coaches (account) VALUES (?) ON CONFLICT (account) DO NOTHING", (account,))
+                self.revoke_staff_sessions(account)
+        return self.reply(200, self.coaches())
 
     def routine_templates(self):
         rows = db.execute("SELECT id, name, profile FROM routine_templates ORDER BY LOWER(name), id").fetchall()
@@ -929,10 +1028,17 @@ class Handler(BaseHTTPRequestHandler):
         return PUSH_CONFIGURED and db.execute("SELECT 1 FROM notification_devices WHERE account=? LIMIT 1",
                                               (account,)).fetchone() is not None
 
-    def notice_templates(self, athlete):
-        account = athlete["id"]
+    def can_notify(self, sender, recipient):
+        return recipient and (recipient["role"] == "student" or
+                              (sender["role"] == "owner" and recipient["role"] == "coach"))
+
+    def notice_templates(self, recipient):
+        account = recipient["id"]
+        if recipient["role"] == "coach":
+            name = self.staff_name(recipient)
+            return {"coach": {"title": "Aviso del administrador", "body": f"Hola, {name}. Cuando puedas, revisa tu panel de López Fit."}}
         details = db.execute("SELECT full_name FROM student_details WHERE account=?", (account,)).fetchone()
-        name = details["full_name"] if details and details["full_name"] else json.loads(athlete["profile"])["corto"]
+        name = details["full_name"] if details and details["full_name"] else json.loads(recipient["profile"])["corto"]
         payment = db.execute("SELECT due_date FROM athlete_billing WHERE account=? AND pending=1", (account,)).fetchone()
         templates = {}
         if payment:
@@ -944,11 +1050,11 @@ class Handler(BaseHTTPRequestHandler):
                                  "body": f"Hola, {name}. Cuando termines tu entrenamiento, guarda tus pesos y repeticiones en López Fit. ¡Vamos!"}
         return templates
 
-    def send_coach_notice(self, data):
+    def send_coach_notice(self, sender, data):
         account, request = data.get("id"), data.get("request")
         template, body = data.get("template"), data.get("body")
         if not isinstance(account, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", account):
-            return self.reply(400, {"error": "Elige un atleta."})
+            return self.reply(400, {"error": "Elige un destinatario."})
         if not isinstance(request, str) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", request):
             return self.reply(400, {"error": "Vuelve a preparar el aviso."})
         if not isinstance(template, str) or not isinstance(body, str) or not 1 <= len(body.strip()) <= 500 or "\x00" in body:
@@ -957,17 +1063,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503, {"error": "Las notificaciones todavía no están configuradas."})
         body = body.strip()
         with db.transaction():
-            athlete = self.lock_account(account)
-            if not athlete or athlete["role"] != "student":
-                return self.reply(404, {"error": "Atleta no encontrado."})
-            if db.execute("SELECT 1 FROM disabled_athletes WHERE account=?", (account,)).fetchone():
-                return self.reply(409, {"error": "La cuenta del atleta está desactivada."})
+            recipient = self.lock_account(account)
+            if not self.can_notify(sender, recipient):
+                return self.reply(404, {"error": "Cuenta no encontrada."})
+            if self.access_disabled(recipient):
+                return self.reply(409, {"error": "La cuenta del destinatario está desactivada."})
             if template == "custom":
-                title = "Mensaje de tu entrenador"
+                title = "Mensaje del administrador" if recipient["role"] == "coach" else "Mensaje de tu entrenador"
             else:
-                selected = self.notice_templates(athlete).get(template)
+                selected = self.notice_templates(recipient).get(template)
                 if not selected or selected["body"] != body:
-                    return self.reply(409, {"error": "El aviso cambió. Vuelve a seleccionar el atleta para revisar el mensaje."})
+                    return self.reply(409, {"error": "El aviso cambió. Vuelve a seleccionar la cuenta para revisar el mensaje."})
                 title = selected["title"]
             if not self.has_notification_devices(account):
                 return self.reply(200, {"devices": 0, "accepted": 0, "uncertain": False})
@@ -993,9 +1099,10 @@ class Handler(BaseHTTPRequestHandler):
         except PushUnavailable:
             self.log_error("Could not remove push subscription during logout")
 
-    def notification_action(self, action, account, digest, data):
+    def notification_action(self, action, row, digest, data):
         if not PUSH_CONFIGURED:
             return self.reply(503, {"error": "Las notificaciones todavía no están configuradas."})
+        account = row["id"]
         received_at = int(time.time() * 1000)
         try:
             with db.transaction():
@@ -1004,8 +1111,9 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "subscribe":
                     device, subscription = read_push_subscription(data.get("subscription"))
                     push_gateway("enable", account, enabled=True)
+                    slots = self.training_schedule(account)["slots"] if row["role"] == "student" else []
                     push_gateway("subscribe", account, device=device, subscription=subscription,
-                                 slots=self.training_schedule(account)["slots"])
+                                 slots=slots)
                     db.execute("""INSERT INTO notification_devices (account, device, session_token)
                                   VALUES (?,?,?) ON CONFLICT (account, device) DO UPDATE SET
                                   session_token=excluded.session_token""", (account, device, digest))

@@ -690,11 +690,20 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <strong>Enviar notificaciones</strong>
         <span>Avisos de pago, entrenamiento y mensajes personalizados</span>
       </button>
+      <button class="cuadro-panel" id="verEntrenadores" type="button" aria-controls="vistaEntrenadores" hidden>
+        <strong>Gestionar entrenadores</strong>
+        <span>Cuentas, claves y acceso</span>
+      </button>
       <button class="cuadro-panel" id="miCuenta" type="button" aria-haspopup="dialog">
         <strong>Mi cuenta</strong>
         <span>Cambiar usuario o clave</span>
       </button>
     </div>
+    <section class="ficha tarjeta-horario" id="notificacionesEntrenador" hidden aria-labelledby="tituloNotificacionesEntrenador">
+      <h3 id="tituloNotificacionesEntrenador">Notificaciones del administrador</h3>
+      <p class="horario-zona" id="estadoNotificacionesEntrenador" role="status"></p>
+      <button class="btn ghost accion-editor" type="button" id="activarNotificacionesEntrenador" hidden>Activar notificaciones</button>
+    </section>
     <section id="vistaAtletas" hidden aria-labelledby="tituloAtletas">
       <div class="cabecera-panel">
         <h3 id="tituloAtletas" tabindex="-1">Atletas</h3>
@@ -724,7 +733,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <section id="vistaAvisosEntrenador" hidden aria-labelledby="tituloAvisosEntrenador">
       <div class="cabecera-panel"><h3 id="tituloAvisosEntrenador" tabindex="-1">Enviar notificaciones</h3></div>
       <form class="dlg" id="formAvisoEntrenador">
-        <label for="atletaAviso">Atleta</label>
+        <label for="atletaAviso">Destinatario</label>
         <select id="atletaAviso" required></select>
         <label for="plantillaAviso">Tipo de aviso</label>
         <select id="plantillaAviso" disabled></select>
@@ -744,7 +753,32 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <p id="estadoEnvioAviso" role="status"></p>
       </form>
     </section>
+    <section id="vistaEntrenadores" hidden aria-labelledby="tituloEntrenadores">
+      <div class="cabecera-panel">
+        <h3 id="tituloEntrenadores" tabindex="-1">Entrenadores</h3>
+        <button class="btn accion-editor" id="nuevoEntrenador" type="button" aria-haspopup="dialog">Añadir entrenador</button>
+      </div>
+      <p class="mensaje-vacio" id="sinEntrenadores" hidden>Todavía no hay entrenadores.</p>
+      <div class="cuadros-atletas" id="listaEntrenadores"></div>
+    </section>
   </div>
+  <dialog id="dialogoEntrenador" aria-labelledby="tituloEditarEntrenador">
+    <form class="dlg" id="formEntrenadorAdmin">
+      <h2 id="tituloEditarEntrenador"></h2>
+      <label for="gestionarNombreEntrenador">Nombre</label>
+      <input id="gestionarNombreEntrenador" maxlength="100" required>
+      <label for="gestionarUsuarioEntrenador">Usuario</label>
+      <input id="gestionarUsuarioEntrenador" maxlength="64" autocapitalize="none" autocomplete="off" required>
+      <label for="gestionarClaveEntrenador" id="etiquetaClaveEntrenador">Clave</label>
+      <input type="password" id="gestionarClaveEntrenador" minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="ayudaClaveEntrenador">
+      <p class="ayuda-editor" id="ayudaClaveEntrenador">Usa al menos 12 caracteres.</p>
+      <p class="err" id="errorGestionarEntrenador" role="alert"></p>
+      <div class="row">
+        <button class="btn" type="submit" id="guardarEntrenadorAdmin">Guardar entrenador</button>
+        <button class="btn ghost" type="button" id="cancelarEntrenadorAdmin">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dialogoAtleta" aria-labelledby="modoAlumno">
     <form id="formAlumno" class="dlg">
       <h2 id="modoAlumno"></h2>
@@ -1044,6 +1078,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('cerrarInstalacion').onclick=function(){instalar.close();};
 
   var dlg=$('login'),zona=$('zona'),user=null,day=0,perfil=null,alumnos=[],usuarioEntrenador='';
+  var idEntrenador='',rolEntrenador='',entrenadores=[];
   async function api(path,body){
     var options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
     if(path==='notifications/rest'||path==='notifications/cancel-rest')options.keepalive=true;
@@ -1074,12 +1109,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     finally{submit.disabled=false;}
   });
   async function entrar(session){
-    if(session.role==='coach'){
+    if(session.role==='coach'||session.role==='owner'){
       usuarioEntrenador=session.username;
-      [alumnos,planes]=await Promise.all([api('students'),api('routine-templates')]);
+      idEntrenador=session.id;rolEntrenador=session.role;
+      [alumnos,planes,entrenadores]=await Promise.all([api('students'),api('routine-templates'),
+        session.role==='owner'?api('coaches'):[]]);
+      $('tituloEntrenador').textContent=session.role==='owner'?'Panel del administrador':'Panel del entrenador';
+      $('verEntrenadores').hidden=session.role!=='owner';
       $('entrenador').hidden=false;
       document.documentElement.style.overflow='hidden';
       vistaPanel('inicio',true);renderPagosPendientes();
+      if(session.role==='coach')preparacionPush=prepararNotificaciones(session);
       return;
     }
     abrir(session.id,session.profile,session.photo_revision,session.schedule||[],session.billing||{current:null,history:[]});
@@ -1244,9 +1284,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function volverAlAcceso(){
     if($('dialogoCarga').open)$('dialogoCarga').close();
     if(dialogoBienvenida.open)dialogoBienvenida.close();
+    if($('dialogoEntrenador').open)$('dialogoEntrenador').close();
     limpiarDescanso();
     zona.hidden=true;$('entrenador').hidden=true;
     $('alumnos').replaceChildren();$('listaRutinas').replaceChildren();$('atletasParaPagos').replaceChildren();
+    $('listaEntrenadores').replaceChildren();$('formEntrenadorAdmin').reset();
     $('formAlumno').reset();altaPendiente=null;borradorAlta=null;planes=[];
     solicitudVistaAviso++;plantillasAviso=null;intentoAviso=null;editandoAviso=false;
     $('atletaAviso').replaceChildren();$('plantillaAviso').replaceChildren();
@@ -1255,11 +1297,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     mostrarFoto(null);$('estadoFoto').textContent='';mostrarHorario([]);
     mostrarPagosAtleta({current:null,history:[]});
     document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];usuarioEntrenador='';
+    idEntrenador='';rolEntrenador='';entrenadores=[];clavePush='';registroPush=null;dispositivoPush=null;
     mostrarAcceso(true);
   }
   async function cerrarSesion(){
     try{
-      if(user){
+      if(cuentaPush()){
         try{await apagarSuscripcion();}catch(error){}
       }
       await api('logout',{});
@@ -1357,10 +1400,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('vistaRutinas').hidden=vista!=='rutinas';
     $('vistaPagos').hidden=vista!=='pagos';
     $('vistaAvisosEntrenador').hidden=vista!=='avisos';
+    $('vistaEntrenadores').hidden=vista!=='entrenadores';
+    $('notificacionesEntrenador').hidden=vista!=='inicio'||rolEntrenador!=='coach'||!clavePush;
     $('volverPanel').hidden=vista==='inicio';
     $('entrenador').scrollTop=0;
     if(enfocar)$({inicio:'tituloEntrenador',atletas:'tituloAtletas',rutinas:'tituloBiblioteca',pagos:'tituloPendientes',
-      avisos:'tituloAvisosEntrenador'}[vista]).focus();
+      avisos:'tituloAvisosEntrenador',entrenadores:'tituloEntrenadores'}[vista]).focus();
   }
   $('volverPanel').onclick=function(){vistaPanel('inicio',true);};
   $('verAtletas').onclick=function(){
@@ -1412,12 +1457,82 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     }
   };
 
+  var dialogoEntrenador=$('dialogoEntrenador'),entrenadorEditado=null,guardandoEntrenadorAdmin=false;
+  function renderEntrenadores(){
+    $('sinEntrenadores').hidden=entrenadores.length>0;
+    var tarjetas=entrenadores.map(function(entrenador){
+      var tarjeta=element('article');tarjeta.className='ficha tarjeta-plan';
+      var acciones=element('div');acciones.className='acciones-editor';
+      var editar=botonEditor('Editar cuenta',function(){editarEntrenador(entrenador);});
+      var acceso=botonEditor(entrenador.enabled?'Desactivar acceso':'Reactivar acceso',function(){cambiarAccesoEntrenador(entrenador,acceso);});
+      acciones.append(editar,acceso);
+      if(entrenador.enabled)acciones.append(botonEditor('Enviar aviso',function(){abrirAvisos(entrenador.id);}));
+      tarjeta.append(element('h4',entrenador.name),element('p',entrenador.username),
+        element('p',entrenador.enabled?'Cuenta activa':'Cuenta desactivada'),acciones);
+      return tarjeta;
+    });
+    $('listaEntrenadores').replaceChildren(...tarjetas);
+  }
+  $('verEntrenadores').onclick=function(){
+    renderEntrenadores();vistaPanel('entrenadores',true);
+  };
+  $('nuevoEntrenador').onclick=function(){editarEntrenador(null);};
+  function editarEntrenador(entrenador){
+    entrenadorEditado=entrenador;
+    $('tituloEditarEntrenador').textContent=entrenador?'Editar entrenador':'Añadir entrenador';
+    $('gestionarNombreEntrenador').value=entrenador?.name||'';
+    $('gestionarUsuarioEntrenador').value=entrenador?.username||'';
+    $('gestionarClaveEntrenador').value='';
+    $('gestionarClaveEntrenador').required=!entrenador;
+    $('etiquetaClaveEntrenador').textContent=entrenador?'Clave nueva (opcional)':'Clave inicial';
+    $('errorGestionarEntrenador').textContent='';
+    dialogoEntrenador.showModal();
+  }
+  $('cancelarEntrenadorAdmin').onclick=function(){dialogoEntrenador.close();};
+  dialogoEntrenador.addEventListener('cancel',function(event){if(guardandoEntrenadorAdmin)event.preventDefault();});
+  dialogoEntrenador.addEventListener('close',function(){$('gestionarClaveEntrenador').value='';entrenadorEditado=null;});
+  $('formEntrenadorAdmin').onsubmit=async function(event){
+    event.preventDefault();
+    if(guardandoEntrenadorAdmin)return;
+    var administrador=idEntrenador,edicion=entrenadorEditado;
+    guardandoEntrenadorAdmin=true;
+    $('guardarEntrenadorAdmin').disabled=true;$('cancelarEntrenadorAdmin').disabled=true;
+    $('errorGestionarEntrenador').textContent='';
+    try{
+      var resultado=await api('coaches',{id:edicion?.id||'',name:$('gestionarNombreEntrenador').value,
+        username:$('gestionarUsuarioEntrenador').value,password:$('gestionarClaveEntrenador').value});
+      if(idEntrenador!==administrador)return;
+      entrenadores=resultado;
+      dialogoEntrenador.close();renderEntrenadores();
+      $('avisoEntrenador').textContent=edicion?'Cuenta actualizada.':'Entrenador añadido.';
+    }catch(error){
+      if(idEntrenador===administrador)$('errorGestionarEntrenador').textContent=error.message;
+    }finally{
+      guardandoEntrenadorAdmin=false;
+      $('guardarEntrenadorAdmin').disabled=false;$('cancelarEntrenadorAdmin').disabled=false;
+    }
+  };
+  async function cambiarAccesoEntrenador(entrenador,boton){
+    if(entrenador.enabled&&!window.confirm('¿Desactivar el acceso de '+entrenador.name+'?'))return;
+    var administrador=idEntrenador;
+    boton.disabled=true;
+    try{
+      var resultado=await api('coach-access',{id:entrenador.id,enabled:!entrenador.enabled});
+      if(idEntrenador!==administrador)return;
+      entrenadores=resultado;renderEntrenadores();
+      $('avisoEntrenador').textContent=entrenador.enabled?'Acceso desactivado.':'Acceso reactivado.';
+    }catch(error){
+      if(idEntrenador===administrador)$('avisoEntrenador').textContent=error.message;
+    }finally{boton.disabled=false;}
+  }
+
   var plantillasAviso=null,solicitudVistaAviso=0,editandoAviso=false,enviandoAviso=false,intentoAviso=null;
   function contenidoAviso(){
     if(!plantillasAviso)return null;
     var plantilla=$('plantillaAviso').value;
     if(editandoAviso){
-      return {template:'custom',title:'Mensaje de tu entrenador',body:$('mensajeAviso').value.trim()};
+      var paraEntrenador=entrenadores.some(function(entrenador){return entrenador.id===$('atletaAviso').value;});
+      return {template:'custom',title:paraEntrenador?'Mensaje del administrador':'Mensaje de tu entrenador',body:$('mensajeAviso').value.trim()};
     }
     return {...plantillasAviso[plantilla],template:plantilla};
   }
@@ -1456,15 +1571,26 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       if(solicitud===solicitudVistaAviso&&usuarioEntrenador===entrenador)$('estadoEnvioAviso').textContent=error.message;
     }
   }
-  $('verAvisosEntrenador').onclick=function(){
-    var activos=alumnos.filter(function(atleta){return atleta.enabled;});
-    $('atletaAviso').replaceChildren(new Option('Selecciona un atleta',''),...activos.map(function(atleta){
-      return new Option(nombreAlumno(atleta),atleta.id);
-    }));
+  function abrirAvisos(destinatario){
+    var selector=$('atletaAviso'),activos=alumnos.filter(function(atleta){return atleta.enabled;});
+    var equipo=entrenadores.filter(function(entrenador){return entrenador.enabled;});
+    selector.replaceChildren(new Option('Selecciona un destinatario',''));
+    if(activos.length){
+      var grupoAtletas=element('optgroup');grupoAtletas.label='Atletas';
+      grupoAtletas.append(...activos.map(function(atleta){return new Option(nombreAlumno(atleta),atleta.id);}));
+      selector.append(grupoAtletas);
+    }
+    if(equipo.length){
+      var grupoEntrenadores=element('optgroup');grupoEntrenadores.label='Entrenadores';
+      grupoEntrenadores.append(...equipo.map(function(entrenador){return new Option(entrenador.name,entrenador.id);}));
+      selector.append(grupoEntrenadores);
+    }
+    if(destinatario)selector.value=destinatario;
     vistaPanel('avisos',true);
     cargarPlantillasAviso();
-    if(!activos.length)$('estadoEnvioAviso').textContent='Todavía no hay atletas activos.';
-  };
+    if(!activos.length&&!equipo.length)$('estadoEnvioAviso').textContent='Todavía no hay destinatarios activos.';
+  }
+  $('verAvisosEntrenador').onclick=function(){abrirAvisos('');};
   $('atletaAviso').onchange=cargarPlantillasAviso;
   $('plantillaAviso').onchange=function(){
     editandoAviso=false;
@@ -1498,7 +1624,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       if(usuarioEntrenador!==entrenador||solicitud!==solicitudVistaAviso)return;
       var mensaje=respuesta.accepted===1?'Aviso aceptado en 1 dispositivo.':`Aviso aceptado en ${respuesta.accepted} dispositivos.`;
       if(respuesta.uncertain)mensaje='El envío anterior quedó sin confirmar.';
-      else if(!respuesta.devices)mensaje='Este atleta aún no tiene dispositivos activos para recibir avisos.';
+      else if(!respuesta.devices)mensaje='Este destinatario aún no tiene dispositivos activos para recibir avisos.';
       else if(!respuesta.accepted)mensaje='El proveedor de notificaciones no aceptó el aviso.';
       else if(respuesta.accepted<respuesta.devices)mensaje=`Aviso aceptado en ${respuesta.accepted} de ${respuesta.devices} dispositivos.`;
       $('estadoEnvioAviso').textContent=mensaje;
@@ -2373,9 +2499,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       else localStorage.removeItem(claveLocalPush);
     }catch(error){}
   }
+  function cuentaPush(){return user||(rolEntrenador==='coach'?idEntrenador:null);}
+  function controlesPush(){
+    var sufijo=user?'':'Entrenador';
+    return {tarjeta:$(user?'notificacionesAtleta':'notificacionesEntrenador'),
+      estado:$('estadoNotificaciones'+sufijo),boton:$('activarNotificaciones'+sufijo)};
+  }
   function estadoNotificaciones(texto,activado){
-    $('estadoNotificaciones').textContent=texto;
-    $('activarNotificaciones').textContent=activado?'Desactivar en este dispositivo':'Activar notificaciones';
+    var controles=controlesPush();
+    controles.estado.textContent=texto;
+    controles.boton.textContent=activado?'Desactivar en este dispositivo':'Activar notificaciones';
   }
   function claveAplicacionPush(){
     var texto=clavePush.replace(/-/g,'+').replace(/_/g,'/');
@@ -2384,7 +2517,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   }
   async function guardarSuscripcion(suscripcion,id){
     var respuesta=await api('notifications/subscribe',{subscription:suscripcion.toJSON()});
-    if(user!==id)return;
+    if(cuentaPush()!==id)return;
     dispositivoPush=respuesta.device;
     guardarPropietarioPush(id);
     estadoNotificaciones('Avisos activados en este dispositivo.',true);
@@ -2392,9 +2525,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   async function prepararNotificaciones(sesion){
     clavePush=sesion.push_public_key||'';
     dispositivoPush=null;registroPush=null;
-    var boton=$('activarNotificaciones');
+    var controles=controlesPush(),boton=controles.boton;
     boton.hidden=true;
-    $('notificacionesAtleta').hidden=!clavePush;
+    controles.tarjeta.hidden=!clavePush;
     if(!clavePush)return;
     if(esIOS&&!modoApp){
       estadoNotificaciones('En iPhone o iPad, abre López Fit desde su icono en la pantalla de inicio.',false);
@@ -2409,11 +2542,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       return;
     }
     var id=sesion.id;
-    estadoNotificaciones('Puedes recibir avisos de entreno y del temporizador.',false);
+    estadoNotificaciones(user?'Puedes recibir avisos de entreno y del temporizador.':'Puedes recibir avisos del administrador.',false);
     try{
       await navigator.serviceWorker.register('./sw.js');
       var registro=await navigator.serviceWorker.ready;
-      if(user!==id)return;
+      if(cuentaPush()!==id)return;
       registroPush=registro;
       boton.hidden=false;
       var suscripcion=await registro.pushManager.getSubscription();
@@ -2424,11 +2557,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         await guardarSuscripcion(suscripcion,id);
       }
     }catch(error){
-      if(user===id)estadoNotificaciones(error.message||'No se pudieron cargar los avisos.',false);
+      if(cuentaPush()===id)estadoNotificaciones(error.message||'No se pudieron cargar los avisos.',false);
     }
   }
-  $('activarNotificaciones').onclick=async function(){
-    var boton=this,id=user;
+  $('activarNotificaciones').onclick=$('activarNotificacionesEntrenador').onclick=async function(){
+    var boton=this,id=cuentaPush();
     boton.disabled=true;
     try{
       if(dispositivoPush){
@@ -2439,9 +2572,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       var suscripcion=await registroPush.pushManager.subscribe({
         userVisibleOnly:true,applicationServerKey:claveAplicacionPush()
       });
-      if(user===id)await guardarSuscripcion(suscripcion,id);
+      if(cuentaPush()===id)await guardarSuscripcion(suscripcion,id);
     }catch(error){
-      if(user===id)estadoNotificaciones(Notification.permission==='denied'
+      if(cuentaPush()===id)estadoNotificaciones(Notification.permission==='denied'
         ?'Activa el permiso en los ajustes de notificaciones del dispositivo.'
         :error.message||'No se pudieron activar los avisos.',false);
     }
