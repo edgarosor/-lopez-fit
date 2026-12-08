@@ -1,7 +1,7 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { nextReminder } from './horario.js';
 
-const ACTIONS = new Set(['subscribe', 'unsubscribe', 'schedule', 'enable', 'purge', 'rest', 'cancel-rest']);
+const ACTIONS = new Set(['subscribe', 'unsubscribe', 'schedule', 'enable', 'purge', 'rest', 'cancel-rest', 'coach-notice']);
 const LATE_LIMIT = 120_000;
 const REST_LATE_LIMIT = 20_000;
 
@@ -53,6 +53,7 @@ export class AthleteNotifications {
         await this.storage.deleteAll();
         return Response.json({});
       }
+      if (action === 'coach-notice') return this.coachNotice(state, data, now);
       if (action === 'subscribe') {
         if (state.disabled) return new Response('Disabled', { status: 409 });
         state.devices[data.device] = data.subscription;
@@ -97,13 +98,37 @@ export class AthleteNotifications {
     else await this.storage.deleteAlarm();
   }
 
+  async coachNotice(state, data, now) {
+    if (typeof data.request !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(data.request)
+        || typeof data.title !== 'string' || !data.title.trim() || data.title.length > 100
+        || typeof data.body !== 'string' || !data.body.trim() || data.body.length > 1000) {
+      return new Response('Invalid notice', { status: 400 });
+    }
+    const history = (await this.storage.get('coachNotices') || []).filter(notice => now - notice.at < 86_400_000);
+    const previous = history.find(notice => notice.id === data.request);
+    if (previous) return Response.json(previous.result);
+    const devices = state.disabled ? [] : Object.keys(state.devices);
+    if (!devices.length) return Response.json({ devices: 0, accepted: 0, uncertain: false });
+
+    const notice = { id: data.request, at: now, result: { devices: devices.length, accepted: 0, uncertain: true } };
+    const updated = [...history.slice(-99), notice];
+    // Reserve the operation before contacting push providers so a timeout can't resend it.
+    await this.storage.put('coachNotices', updated);
+    const message = { title: data.title, body: data.body, tag: 'coach-' + data.request };
+    const deliveries = await Promise.all(devices.map(device => this.notify(state, device, message)));
+    notice.result = { devices: devices.length, accepted: deliveries.filter(Boolean).length, uncertain: false };
+    await this.save(state);
+    await this.storage.put('coachNotices', updated);
+    return Response.json(notice.result);
+  }
+
   async notify(state, device, message) {
     const subscription = state.devices[device];
-    if (!subscription) return;
+    if (!subscription) return false;
     const isRest = message.tag.startsWith('descanso-');
     try {
       const payload = await buildPushPayload(
-        { data: JSON.stringify(message), options: { ttl: isRest ? 20 : 60, urgency: 'high' } },
+        { data: JSON.stringify(message), options: { ttl: isRest ? 20 : message.tag.startsWith('coach-') ? 3600 : 60, urgency: 'high' } },
         subscription,
         this.vapid,
       );
@@ -112,7 +137,7 @@ export class AthleteNotifications {
       });
       if (response.ok) {
         if (isRest) console.info('Rest push accepted', response.status);
-        return;
+        return true;
       }
       if (response.status === 404 || response.status === 410) {
         delete state.devices[device];
@@ -124,6 +149,7 @@ export class AthleteNotifications {
     } catch (error) {
       console.warn('Push delivery failed', error.name);
     }
+    return false;
   }
 
   async alarm() {

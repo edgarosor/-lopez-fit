@@ -340,7 +340,7 @@ class PushUnavailable(Exception):
     pass
 
 
-def push_gateway(action, account, **fields):
+def push_gateway(action, account, *, expect_result=False, **fields):
     payload = json.dumps({"account": account, **fields}).encode()
     request = Request(f"{PUSH_URL}/{action}", data=payload, headers={
         "Authorization": f"Bearer {PUSH_TOKEN}",
@@ -348,9 +348,11 @@ def push_gateway(action, account, **fields):
         "User-Agent": "LopezFit-Notifications/1.0",
     })
     try:
-        with urlopen(request, timeout=6) as response:
+        with urlopen(request, timeout=12 if expect_result else 6) as response:
             if response.status != 200:
                 raise PushUnavailable("No se pudieron sincronizar las notificaciones. Inténtalo de nuevo.")
+            if expect_result:
+                return json.load(response)
     except (URLError, OSError, ValueError):
         raise PushUnavailable("No se pudieron sincronizar las notificaciones. Inténtalo de nuevo.") from None
 
@@ -487,6 +489,14 @@ class Handler(BaseHTTPRequestHandler):
             if not row or row["role"] != "coach":
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.students())
+        if path == "/api/coach-notice":
+            row, _ = self.account()
+            if not row or row["role"] != "coach":
+                return self.reply(403, {"error": "Acceso reservado al entrenador."})
+            athlete = self.student_row(parse_qs(url.query).get("id", [""])[0])
+            if not athlete:
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            return self.reply(200, {"templates": self.notice_templates(athlete)})
         if path == "/api/billing":
             row, _ = self.account()
             target = parse_qs(url.query).get("id", [""])[0]
@@ -597,6 +607,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.save_training_load(row, data)
         coach_actions = {
             "/api/students": self.save_student,
+            "/api/coach-notice": self.send_coach_notice,
             "/api/student-record": self.save_student_record,
             "/api/body-weight": self.save_body_weight,
             "/api/routine": self.save_routine,
@@ -917,6 +928,55 @@ class Handler(BaseHTTPRequestHandler):
     def has_notification_devices(self, account):
         return PUSH_CONFIGURED and db.execute("SELECT 1 FROM notification_devices WHERE account=? LIMIT 1",
                                               (account,)).fetchone() is not None
+
+    def notice_templates(self, athlete):
+        account = athlete["id"]
+        details = db.execute("SELECT full_name FROM student_details WHERE account=?", (account,)).fetchone()
+        name = details["full_name"] if details and details["full_name"] else json.loads(athlete["profile"])["corto"]
+        payment = db.execute("SELECT due_date FROM athlete_billing WHERE account=? AND pending=1", (account,)).fetchone()
+        templates = {}
+        if payment:
+            due = date.fromisoformat(payment["due_date"]).strftime("%d/%m/%Y")
+            templates["payment"] = {"title": "Aviso de pago", "body": f"Hola, {name}. Tienes un pago pendiente en López Fit con fecha del {due}."}
+        templates["training"] = {"title": "Recordatorio de entrenamiento",
+                                 "body": f"Hola, {name}. Acuérdate de tu entrenamiento. ¡Te espero a tu hora!"}
+        templates["progress"] = {"title": "Seguimiento de tu rutina",
+                                 "body": f"Hola, {name}. Cuando termines tu entrenamiento, guarda tus pesos y repeticiones en López Fit. ¡Vamos!"}
+        return templates
+
+    def send_coach_notice(self, data):
+        account, request = data.get("id"), data.get("request")
+        template, body = data.get("template"), data.get("body")
+        if not isinstance(account, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", account):
+            return self.reply(400, {"error": "Elige un atleta."})
+        if not isinstance(request, str) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", request):
+            return self.reply(400, {"error": "Vuelve a preparar el aviso."})
+        if not isinstance(template, str) or not isinstance(body, str) or not 1 <= len(body.strip()) <= 500 or "\x00" in body:
+            return self.reply(400, {"error": "Escribe un mensaje de 1 a 500 caracteres."})
+        if not PUSH_CONFIGURED:
+            return self.reply(503, {"error": "Las notificaciones todavía no están configuradas."})
+        body = body.strip()
+        with db.transaction():
+            athlete = self.lock_account(account)
+            if not athlete or athlete["role"] != "student":
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            if db.execute("SELECT 1 FROM disabled_athletes WHERE account=?", (account,)).fetchone():
+                return self.reply(409, {"error": "La cuenta del atleta está desactivada."})
+            if template == "custom":
+                title = "Mensaje de tu entrenador"
+            else:
+                selected = self.notice_templates(athlete).get(template)
+                if not selected or selected["body"] != body:
+                    return self.reply(409, {"error": "El aviso cambió. Vuelve a seleccionar el atleta para revisar el mensaje."})
+                title = selected["title"]
+            if not self.has_notification_devices(account):
+                return self.reply(200, {"devices": 0, "accepted": 0, "uncertain": False})
+            result = push_gateway("coach-notice", account, expect_result=True, request=request, title=title, body=body)
+        if (not isinstance(result, dict) or type(result.get("devices")) is not int
+                or type(result.get("accepted")) is not int or type(result.get("uncertain")) is not bool
+                or not 0 <= result["accepted"] <= result["devices"]):
+            raise PushUnavailable("No se pudo confirmar el envío. Inténtalo de nuevo.")
+        return self.reply(200, result)
 
     def logout_notifications(self, account, digest):
         if not PUSH_CONFIGURED:

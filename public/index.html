@@ -259,6 +259,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .aviso-panel{min-height:0;margin:0 0 .85rem;color:#176733}
 .aviso-panel:empty{display:none}
 .cabecera-panel{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin-bottom:.75rem}
+#formAvisoEntrenador{max-width:38rem;padding:0}
+#mensajeAviso{width:100%;min-height:6rem;padding:.65rem .75rem;resize:vertical;font:inherit;border:2px solid var(--line);border-radius:8px;color:var(--ink)}
+#vistaPreviaAviso{margin:1rem 0;padding:1rem;border:1px solid var(--line);border-radius:.7rem;background:var(--surface);overflow-wrap:anywhere}
+#vistaPreviaAviso h4{margin:0 0 .45rem}
+#vistaPreviaAviso p{margin:.35rem 0 0;white-space:pre-wrap}
 .cuadros-atletas{align-items:start}
 .cuadros-atletas>.ficha{margin:0;min-width:0;overflow-wrap:anywhere}
 .tarjeta-atleta>summary{padding:.15rem 0;font-size:1.15rem}
@@ -681,6 +686,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <strong>Pagos pendientes</strong>
         <span id="resumenCantidadPendientes">Fechas e historial por atleta</span>
       </button>
+      <button class="cuadro-panel" id="verAvisosEntrenador" type="button" aria-controls="vistaAvisosEntrenador">
+        <strong>Enviar notificaciones</strong>
+        <span>Avisos de pago, entrenamiento y mensajes personalizados</span>
+      </button>
       <button class="cuadro-panel" id="miCuenta" type="button" aria-haspopup="dialog">
         <strong>Mi cuenta</strong>
         <span>Cambiar usuario o clave</span>
@@ -711,6 +720,29 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       </div>
       <p class="mensaje-vacio" id="sinAtletasParaPagos" hidden>Todavía no hay atletas.</p>
       <ul class="resumen-pagos" id="atletasParaPagos"></ul>
+    </section>
+    <section id="vistaAvisosEntrenador" hidden aria-labelledby="tituloAvisosEntrenador">
+      <div class="cabecera-panel"><h3 id="tituloAvisosEntrenador" tabindex="-1">Enviar notificaciones</h3></div>
+      <form class="dlg" id="formAvisoEntrenador">
+        <label for="atletaAviso">Atleta</label>
+        <select id="atletaAviso" required></select>
+        <label for="plantillaAviso">Tipo de aviso</label>
+        <select id="plantillaAviso" disabled></select>
+        <div class="acciones-editor">
+          <button class="btn ghost accion-editor" type="button" id="personalizarAviso" disabled>Personalizar mensaje</button>
+        </div>
+        <div id="editorMensajeAviso" hidden>
+          <label for="mensajeAviso">Mensaje</label>
+          <textarea id="mensajeAviso" maxlength="500" rows="4"></textarea>
+        </div>
+        <div id="vistaPreviaAviso" hidden>
+          <h4>Vista previa</h4>
+          <strong id="tituloVistaPreviaAviso"></strong>
+          <p id="textoVistaPreviaAviso"></p>
+        </div>
+        <button class="btn" type="submit" id="enviarAviso" disabled>Enviar aviso</button>
+        <p id="estadoEnvioAviso" role="status"></p>
+      </form>
     </section>
   </div>
   <dialog id="dialogoAtleta" aria-labelledby="modoAlumno">
@@ -1216,6 +1248,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     zona.hidden=true;$('entrenador').hidden=true;
     $('alumnos').replaceChildren();$('listaRutinas').replaceChildren();$('atletasParaPagos').replaceChildren();
     $('formAlumno').reset();altaPendiente=null;borradorAlta=null;planes=[];
+    solicitudVistaAviso++;plantillasAviso=null;intentoAviso=null;editandoAviso=false;
+    $('atletaAviso').replaceChildren();$('plantillaAviso').replaceChildren();
+    $('mensajeAviso').value='';$('estadoEnvioAviso').textContent='';renderAvisoEntrenador();
     $('avisoEntrenador').textContent='';cargasEntrenamiento=null;
     mostrarFoto(null);$('estadoFoto').textContent='';mostrarHorario([]);
     mostrarPagosAtleta({current:null,history:[]});
@@ -1321,9 +1356,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('vistaAtletas').hidden=vista!=='atletas';
     $('vistaRutinas').hidden=vista!=='rutinas';
     $('vistaPagos').hidden=vista!=='pagos';
+    $('vistaAvisosEntrenador').hidden=vista!=='avisos';
     $('volverPanel').hidden=vista==='inicio';
     $('entrenador').scrollTop=0;
-    if(enfocar)$({inicio:'tituloEntrenador',atletas:'tituloAtletas',rutinas:'tituloBiblioteca',pagos:'tituloPendientes'}[vista]).focus();
+    if(enfocar)$({inicio:'tituloEntrenador',atletas:'tituloAtletas',rutinas:'tituloBiblioteca',pagos:'tituloPendientes',
+      avisos:'tituloAvisosEntrenador'}[vista]).focus();
   }
   $('volverPanel').onclick=function(){vistaPanel('inicio',true);};
   $('verAtletas').onclick=function(){
@@ -1372,6 +1409,104 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       renderPagosPendientes();
     }catch(error){
       if(usuarioEntrenador===entrenador)$('avisoEntrenador').textContent=error.message;
+    }
+  };
+
+  var plantillasAviso=null,solicitudVistaAviso=0,editandoAviso=false,enviandoAviso=false,intentoAviso=null;
+  function contenidoAviso(){
+    if(!plantillasAviso)return null;
+    var plantilla=$('plantillaAviso').value;
+    if(editandoAviso){
+      return {template:'custom',title:'Mensaje de tu entrenador',body:$('mensajeAviso').value.trim()};
+    }
+    return {...plantillasAviso[plantilla],template:plantilla};
+  }
+  function claveAviso(aviso){return JSON.stringify([$('atletaAviso').value,aviso.template,aviso.body]);}
+  function renderAvisoEntrenador(){
+    var aviso=contenidoAviso();
+    $('atletaAviso').disabled=enviandoAviso;
+    $('plantillaAviso').disabled=!aviso||enviandoAviso;
+    $('personalizarAviso').disabled=!aviso||enviandoAviso;
+    $('personalizarAviso').textContent=editandoAviso?'Usar plantilla':'Personalizar mensaje';
+    $('editorMensajeAviso').hidden=!editandoAviso;
+    $('mensajeAviso').disabled=enviandoAviso;
+    $('vistaPreviaAviso').hidden=!aviso;
+    $('tituloVistaPreviaAviso').textContent=aviso?.title||'';
+    $('textoVistaPreviaAviso').textContent=aviso?.body||'';
+    $('enviarAviso').disabled=!aviso?.body||enviandoAviso||Boolean(intentoAviso?.completo&&intentoAviso.clave===claveAviso(aviso));
+  }
+  async function cargarPlantillasAviso(){
+    var atleta=$('atletaAviso').value,solicitud=++solicitudVistaAviso,entrenador=usuarioEntrenador;
+    plantillasAviso=null;editandoAviso=false;
+    $('plantillaAviso').replaceChildren();
+    $('mensajeAviso').value='';
+    $('estadoEnvioAviso').textContent=atleta?'Cargando avisos…':'';
+    renderAvisoEntrenador();
+    if(!atleta)return;
+    try{
+      var datos=await api('coach-notice?id='+encodeURIComponent(atleta));
+      if(solicitud!==solicitudVistaAviso||usuarioEntrenador!==entrenador)return;
+      plantillasAviso=datos.templates;
+      Object.entries(plantillasAviso).forEach(function(par){
+        $('plantillaAviso').append(new Option(par[1].title,par[0]));
+      });
+      $('estadoEnvioAviso').textContent='';
+      renderAvisoEntrenador();
+    }catch(error){
+      if(solicitud===solicitudVistaAviso&&usuarioEntrenador===entrenador)$('estadoEnvioAviso').textContent=error.message;
+    }
+  }
+  $('verAvisosEntrenador').onclick=function(){
+    var activos=alumnos.filter(function(atleta){return atleta.enabled;});
+    $('atletaAviso').replaceChildren(new Option('Selecciona un atleta',''),...activos.map(function(atleta){
+      return new Option(nombreAlumno(atleta),atleta.id);
+    }));
+    vistaPanel('avisos',true);
+    cargarPlantillasAviso();
+    if(!activos.length)$('estadoEnvioAviso').textContent='Todavía no hay atletas activos.';
+  };
+  $('atletaAviso').onchange=cargarPlantillasAviso;
+  $('plantillaAviso').onchange=function(){
+    editandoAviso=false;
+    $('estadoEnvioAviso').textContent='';
+    renderAvisoEntrenador();
+  };
+  $('personalizarAviso').onclick=function(){
+    if(!editandoAviso)$('mensajeAviso').value=contenidoAviso().body;
+    editandoAviso=!editandoAviso;
+    $('estadoEnvioAviso').textContent='';
+    renderAvisoEntrenador();
+    if(editandoAviso)$('mensajeAviso').focus();
+  };
+  $('mensajeAviso').oninput=function(){
+    $('estadoEnvioAviso').textContent='';
+    renderAvisoEntrenador();
+  };
+  $('formAvisoEntrenador').onsubmit=async function(event){
+    event.preventDefault();
+    if($('enviarAviso').disabled)return;
+    var aviso=contenidoAviso(),clave=claveAviso(aviso),entrenador=usuarioEntrenador;
+    if(intentoAviso?.clave!==clave)intentoAviso={clave:clave,id:crypto.randomUUID()};
+    var intento=intentoAviso,solicitud=solicitudVistaAviso;
+    enviandoAviso=true;
+    $('estadoEnvioAviso').textContent='Enviando aviso…';
+    renderAvisoEntrenador();
+    try{
+      var respuesta=await api('coach-notice',{id:$('atletaAviso').value,template:aviso.template,body:aviso.body,request:intento.id});
+      intento.completo=true;
+      if(!respuesta.devices&&intentoAviso===intento)intentoAviso=null;
+      if(usuarioEntrenador!==entrenador||solicitud!==solicitudVistaAviso)return;
+      var mensaje=respuesta.accepted===1?'Aviso aceptado en 1 dispositivo.':`Aviso aceptado en ${respuesta.accepted} dispositivos.`;
+      if(respuesta.uncertain)mensaje='El envío anterior quedó sin confirmar.';
+      else if(!respuesta.devices)mensaje='Este atleta aún no tiene dispositivos activos para recibir avisos.';
+      else if(!respuesta.accepted)mensaje='El proveedor de notificaciones no aceptó el aviso.';
+      else if(respuesta.accepted<respuesta.devices)mensaje=`Aviso aceptado en ${respuesta.accepted} de ${respuesta.devices} dispositivos.`;
+      $('estadoEnvioAviso').textContent=mensaje;
+    }catch(error){
+      if(usuarioEntrenador===entrenador&&solicitud===solicitudVistaAviso)$('estadoEnvioAviso').textContent=error.message;
+    }finally{
+      enviandoAviso=false;
+      renderAvisoEntrenador();
     }
   };
 
