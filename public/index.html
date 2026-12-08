@@ -313,6 +313,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .reloj-descanso{color:#ff5360;font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:clamp(3.2rem,14vw,6.65rem);line-height:1.06;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.08em;text-shadow:0 0 .24em #fb273c65}
 .estado-descanso{display:block;margin-top:.5rem;font-weight:700;color:#8f1722}
 .estado-descanso:empty{display:none}
+.estado-aviso-descanso{display:block;margin-top:.4rem;font-size:.875rem;color:var(--muted)}
+.estado-aviso-descanso:empty{display:none}
 #uniformesAtleta h2{margin:0}
 .catalogo-uniformes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-top:1rem}
 .prenda-uniforme{min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:.85rem;background:#fff;overflow:hidden}
@@ -579,6 +581,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
           <span class="reloj-descanso" id="relojDescanso" role="timer" aria-label="Tiempo de descanso restante">1:30</span>
         </div>
         <span class="estado-descanso" id="estadoDescanso" role="status"></span>
+        <span class="estado-aviso-descanso" id="estadoAvisoDescanso" role="status"></span>
       </div>
       <div class="ptxt"><span id="ptxt"></span><span id="pser"></span></div>
       <div class="prog"><i id="pbar"></i></div>
@@ -1049,7 +1052,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     }
     abrir(session.id,session.profile,session.photo_revision,session.schedule||[],session.billing||{current:null,history:[]});
     if(session.first_access)mostrarBienvenida(session);
-    prepararNotificaciones(session);
+    preparacionPush=prepararNotificaciones(session);
   }
   function abrir(id,c,revisionFoto,schedule,billing){
     user=id;perfil=c;
@@ -2223,6 +2226,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   });
 
   var clavePush='',registroPush=null,dispositivoPush=null,colaDescansoPush=Promise.resolve();
+  var preparacionPush=Promise.resolve();
   var claveLocalPush='lf:notificaciones:cuenta';
 
   function propietarioPush(){
@@ -2318,16 +2322,31 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     if(dispositivo)await api('notifications/unsubscribe',{device:dispositivo});
   }
   function encolarAvisoDescanso(accion,descanso){
-    if(!descanso.device)return;
+    if(accion==='rest'){
+      $('estadoAvisoDescanso').textContent=clavePush?'Programando el aviso para pantalla bloqueada…':'';
+    }else if(!descanso.device)return;
     colaDescansoPush=colaDescansoPush.then(async function(){
-      if(accion==='rest'&&descansoActual!==descanso)return;
+      if(accion==='rest'){
+        if(!dispositivoPush)await preparacionPush;
+        if(descansoActual!==descanso||Date.now()>=descanso.fin)return;
+        if(!dispositivoPush){
+          $('estadoAvisoDescanso').textContent=clavePush
+            ?'Activa las notificaciones de López Fit para recibir el aviso con la pantalla bloqueada.'
+            :'El aviso con la pantalla bloqueada no está disponible.';
+          return;
+        }
+        descanso.device=dispositivoPush;
+        descanso.id=crypto.randomUUID();
+      }
       var demora=descanso.fin-Date.now();
-      if(accion==='rest'&&demora<=0)return;
       await api('notifications/'+accion,{device:descanso.device,timer:descanso.id,
         delay:Math.min(descanso.duracion,Math.max(1,demora)),ends_at:descanso.fin});
+      if(accion==='rest'&&descansoActual===descanso){
+        $('estadoAvisoDescanso').textContent='Aviso programado para la pantalla bloqueada.';
+      }
     }).catch(function(){
       if(accion==='rest'&&descansoActual===descanso){
-        $('estadoDescanso').textContent='El aviso con la pantalla bloqueada no se pudo programar.';
+        $('estadoAvisoDescanso').textContent='El aviso con la pantalla bloqueada no se pudo programar.';
       }
     });
   }
@@ -2343,7 +2362,6 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   }
   $('volverRutina').onclick=function(){
     var desdeTienda=!$('uniformesAtleta').hidden;
-    limpiarDescanso();
     vistaAtleta('panel');
     $(desdeTienda?'verUniformes':'verRutina').focus();
   };
@@ -2364,6 +2382,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     apagarAlarma();
     $('marcoReloj').hidden=true;$('cancelarDescanso').hidden=true;
     $('estadoDescanso').textContent='';
+    $('estadoAvisoDescanso').textContent='';
   }
   function apagarAlarma(){
     if(tonoDescanso){
@@ -2422,8 +2441,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function iniciarDescanso(boton){
     limpiarDescanso();
     var duracion=Number(boton.dataset.descanso)*1000;
-    var descanso={fin:Date.now()+duracion,duracion:duracion,boton:boton,intervalo:setInterval(actualizarDescanso,100),
-      device:dispositivoPush,id:dispositivoPush?crypto.randomUUID():null};
+    var descanso={fin:Date.now()+duracion,duracion:duracion,boton:boton,intervalo:setInterval(actualizarDescanso,100)};
     descansoActual=descanso;
     descanso.vencimiento=setTimeout(actualizarDescanso,Math.max(0,descanso.fin-Date.now()));
     $('marcoReloj').hidden=false;$('cancelarDescanso').hidden=false;
