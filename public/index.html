@@ -340,6 +340,82 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 @media(max-width:680px){.catalogo-uniformes{grid-template-columns:1fr}}
 .acceso-uniforme{background:transparent;color:#fff;border-color:#fff;margin:.35rem 0 .35rem .35rem}
 @media(max-width:600px){.resumen-pagos{grid-template-columns:1fr}}
+.estadisticas{
+  --rojo-ficha:#d32f2f;--rojo-profundo:#a91f27;--texto-ficha:#202635;--gris-ficha:#5d6576;
+  --borde-ficha:#e5e9f1;--fondo-ficha:#f7f9fc;--rojo-suave:#fff0f0;
+  position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;border-radius:0;
+  background:var(--fondo-ficha);color:var(--texto-ficha);box-shadow:none;overflow:auto;overscroll-behavior:contain;
+}
+.estadisticas::backdrop{background:var(--fondo-ficha)}
+.estadisticas section{border:0}
+.ficha-contenedor{width:min(100%,850px);margin-inline:auto;padding-inline:clamp(.85rem,4vw,2rem)}
+.ficha-nav{position:sticky;z-index:2;top:0;padding-top:env(safe-area-inset-top,0px);background:var(--rojo-profundo);color:#fff}
+.ficha-nav .ficha-contenedor{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-height:57px;gap:.45rem}
+.ficha-nav h2{color:inherit;text-align:center;font-size:1.28rem;font-stretch:normal;margin:0}
+.ficha-nav button,.ficha-pestanas button{display:grid;place-items:center;cursor:pointer;background:none;color:inherit;border:0;border-radius:10px;font:inherit;min-height:44px}
+.ficha-nav button:hover,.ficha-nav button:focus-visible{background:#ffffff26}
+.ficha-icono{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ficha-cabecera{color:#fff;background:linear-gradient(154deg,#b7212a 0%,var(--rojo-ficha) 72%,#e53935 100%);padding:1.1rem 0 1.28rem}
+.ficha-identidad{display:flex;align-items:center;gap:.8rem}
+.ficha-avatar{display:grid;place-items:center;flex:none;overflow:hidden;border:2px solid #fff9;border-radius:50%;width:64px;height:64px;background:#fff2;color:#fff;font-size:1.22rem;font-weight:800}
+.ficha-avatar img{width:100%;height:100%;object-fit:cover}
+.ficha-identidad h3{margin:0 0 .1rem;font-size:clamp(1.55rem,6.1vw,2.4rem);font-stretch:normal;overflow-wrap:anywhere;line-height:1.06}
+.ficha-identidad p{margin:0;font-size:.83rem;color:#fff;overflow-wrap:anywhere}
+.ficha-insignias{display:flex;flex-wrap:wrap;gap:.38rem;margin-top:.85rem}
+.ficha-insignias span{display:inline-flex;align-items:center;gap:.27rem;font-size:.73rem;font-weight:700;line-height:1.25;border:1px solid #fff6;border-radius:20px;padding:.32rem .56rem;background:#70111936}
+.ficha-insignias .ficha-pendiente{color:#602500;background:#fff2d6;border-color:transparent}
+.ficha-insignias .ficha-icono{width:.9rem;height:.9rem}
+.ficha-cabecera .btn{margin-top:.95rem;background:#fff;border-color:#fff;color:var(--rojo-profundo);border-radius:11px;padding:.56rem .9rem;display:inline-flex;align-items:center;gap:.45rem;font-size:.9rem;min-height:44px}
+.ficha-seguimiento{padding-top:1.15rem;padding-bottom:1.35rem;display:grid;gap:1.15rem}
+.ficha-seguimiento>section{padding:0}
+.ficha-seguimiento h3{font-size:1.14rem;font-stretch:normal;letter-spacing:-.02em;margin:0 0 .6rem}
+.ficha-metricas,.ficha-graficos,.ficha-acciones{display:grid;gap:.55rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ficha-metrica,.ficha-grafico{background:#fff;border:1px solid var(--borde-ficha);border-radius:14px;box-shadow:0 2px 6px #26314b05;min-width:0}
+.ficha-metrica{padding:.68rem .72rem;display:flex;flex-direction:column;justify-content:space-between;min-height:105px;gap:.25rem}
+.ficha-metrica h4{display:flex;align-items:center;gap:.3rem;color:var(--gris-ficha);font-size:.76rem;line-height:1.2;font-weight:700;margin:0;letter-spacing:0}
+.ficha-metrica .ficha-icono{height:1.05rem;width:1.05rem;color:#b7212a}
+.ficha-metrica strong{display:block;color:var(--texto-ficha);font-variant-numeric:tabular-nums;font-size:clamp(1rem,4.4vw,1.42rem);letter-spacing:-.022em;line-height:1.17;overflow-wrap:anywhere}
+.ficha-metrica:first-child strong,.ficha-metrica:nth-child(2) strong{font-size:clamp(1.1rem,5.2vw,1.72rem)}
+#metricaRevision::first-letter{text-transform:uppercase}
+.ficha-metrica p,.ficha-nota{color:var(--gris-ficha);margin:0;font-size:.73rem;line-height:1.35;overflow-wrap:anywhere}
+.ficha-grafico{grid-column:1/-1;padding:.8rem .85rem}
+.ficha-grafico h3{margin-bottom:.32rem}
+.ficha-grafico-cabecera{display:flex;align-items:baseline;justify-content:space-between;gap:.55rem;flex-wrap:wrap}
+.ficha-grafico-cabecera span{color:var(--rojo-profundo);background:var(--rojo-suave);border-radius:7px;padding:.18rem .42rem;font-size:.76rem;font-weight:800;white-space:nowrap}
+.ficha-grafico canvas{width:100%;height:clamp(115px,38vw,180px);display:block;margin:.5rem 0 0}
+.ficha-grafico details{font-size:.78rem;margin-top:.25rem;color:var(--gris-ficha)}
+.ficha-grafico details summary{cursor:pointer;width:fit-content;padding:.15rem 0;color:var(--rojo-profundo);font-weight:700}
+.ficha-cargas-lista,.ficha-adherencia-lista{display:grid;gap:.5rem;list-style:none;padding:0;margin:.55rem 0 0}
+.ficha-cargas-lista li{font-size:.8rem}
+.ficha-carga-linea{display:flex;align-items:baseline;justify-content:space-between;gap:.35rem;line-height:1.25}
+.ficha-carga-linea strong{overflow-wrap:anywhere}
+.ficha-carga-linea span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ficha-carga-linea small{color:#246644;font-weight:700;margin-left:.28rem}
+.ficha-carga-linea small[data-baja]{color:var(--rojo-profundo)}
+.ficha-carga-pista{position:relative;height:.38rem;background:#f4e3e5;border-radius:10px;margin-top:.23rem;overflow:hidden}
+.ficha-carga-pista i{height:100%;display:block;border-radius:inherit;background:linear-gradient(90deg,#f26463,#cb222c)}
+.ficha-adherencia{display:grid;grid-template-columns:68px minmax(0,1fr);align-items:center;gap:.65rem;margin-top:.45rem}
+.ficha-circulo{display:grid;place-items:center;width:68px;aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--rojo-ficha) var(--progreso,0%),#f4e3e5 0);font-weight:800;font-size:.85rem;font-variant-numeric:tabular-nums}
+.ficha-circulo span{width:52px;aspect-ratio:1;display:grid;place-items:center;border-radius:inherit;background:#fff;text-align:center}
+.ficha-adherencia-lista{margin:0;gap:.31rem}
+.ficha-adherencia-lista li{display:flex;align-items:flex-start;gap:.33rem;font-size:.75rem;line-height:1.28;overflow-wrap:anywhere}
+.ficha-destado{width:1rem;height:1rem;display:grid;place-items:center;flex:none;color:#8a491a;background:#fff1dc;border-radius:50%;font-weight:800;font-size:.62rem}
+.ficha-destado[data-estado="done"],.ficha-destado[data-estado="logged"]{background:#e2f5ea;color:#1c6241}
+.ficha-destado[data-estado="missing"]{background:#eef0f4;color:#596070}
+.ficha-acciones button{min-height:48px;border:1px solid #edc2c6;border-radius:10px;background:#fff;color:var(--rojo-profundo);font:inherit;font-size:.83rem;line-height:1.25;font-weight:700;padding:.42rem .32rem;cursor:pointer}
+.ficha-acciones button:hover,.ficha-acciones button:focus-visible{background:var(--rojo-suave)}
+.ficha-pestanas{position:sticky;z-index:2;bottom:0;background:#fff;border-top:1px solid var(--borde-ficha);padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -4px 15px #262d4310}
+.ficha-pestanas .ficha-contenedor{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.12rem;padding-block:.3rem}
+.ficha-pestanas button{gap:.15rem;color:var(--gris-ficha);font-size:clamp(.6rem,2.7vw,.74rem);font-weight:700;min-height:48px;padding:.23rem 0}
+.ficha-pestanas button[aria-current],.ficha-pestanas button:hover{color:var(--rojo-profundo);background:var(--rojo-suave)}
+.ficha-estado{font-size:.86rem;color:var(--gris-ficha);margin:.65rem 0 0}
+.ficha-estado:empty{display:none}
+@media(min-width:650px){
+  .ficha-metricas{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ficha-grafico:not(:first-child){grid-column:auto}
+  .ficha-acciones{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ficha-adherencia{grid-template-columns:72px minmax(0,1fr);gap:1rem}
+}
 </style>
 </head>
 <body>
@@ -516,6 +592,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <div class="zchips"><span id="zobj"></span><span id="zdias"></span></div>
         <button class="btn light" id="verRutina" type="button">Ver rutina</button>
         <button class="btn acceso-uniforme" id="verUniformes" type="button" aria-controls="uniformesAtleta">Tienda</button>
+        <button class="btn acceso-uniforme" id="misEstadisticas" type="button" aria-haspopup="dialog">Mis estadísticas</button>
         <p id="errorEntrenamiento" role="alert"></p>
       </section>
       <section class="ficha tarjeta-horario" aria-labelledby="tituloHorarioAtleta">
@@ -907,6 +984,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
             <ul id="pesosAnteriores" class="lista-registros"></ul>
           </details>
         </section>
+        <section class="ficha registro-seccion">
+          <h3>Meta y próxima revisión</h3>
+          <form id="formSeguimientoAtleta">
+            <label for="metaPesoAtleta">Meta de peso (kg, opcional)</label>
+            <input id="metaPesoAtleta" inputmode="decimal" maxlength="20">
+            <label for="proximaRevisionAtleta">Fecha de próxima revisión (opcional)</label>
+            <input id="proximaRevisionAtleta" type="date">
+            <p class="err" id="estadoSeguimientoAtleta" role="status"></p>
+            <button class="btn" type="submit">Guardar meta y revisión</button>
+          </form>
+        </section>
       </fieldset>
       <button class="btn ghost" type="button" id="cerrarFicha">Cerrar</button>
     </div>
@@ -1047,6 +1135,94 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     </div>
   </dialog>
 </section>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="ficha-icono-atras" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="ficha-icono-editar" viewBox="0 0 24 24"><path d="M12 20H4v-8l9.6-9.6a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L10 18M12 4l6 6M16 20h4"/></symbol>
+  <symbol id="ficha-icono-aviso" viewBox="0 0 24 24"><path d="m12 3 10 17H2L12 3zm0 6v4m0 3h.01"/></symbol>
+  <symbol id="ficha-icono-carga" viewBox="0 0 24 24"><path d="M2 9v6m4-8v10m12-10v10m4-8v6M6 12h12"/></symbol>
+  <symbol id="ficha-icono-peso" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10a4 4 0 0 1 8 0m-4 0 2-2"/></symbol>
+  <symbol id="ficha-icono-lista" viewBox="0 0 24 24"><path d="M9 5H5v16h14V5h-4M9 11l2 2 4-4M9 17h6"/><rect x="9" y="3" width="6" height="4" rx="1"/></symbol>
+  <symbol id="ficha-icono-calendario" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4m-6 8h4"/></symbol>
+  <symbol id="ficha-icono-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="ficha-icono-atletas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 1 1 0 6m5 9v-2a4 4 0 0 0-3-4"/></symbol>
+  <symbol id="ficha-icono-perfil" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1"/></symbol>
+</svg>
+<dialog id="fichaEstadisticas" class="estadisticas" aria-labelledby="tituloEstadisticas">
+  <header class="ficha-nav">
+    <div class="ficha-contenedor">
+      <button id="volverEstadisticas" type="button" aria-label="Volver" autofocus><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-atras"/></svg></button>
+      <h2 id="tituloEstadisticas">Ficha de Atleta</h2>
+      <button id="editarDesdeEstadisticas" type="button" data-accion-estadistica="ficha" aria-label="Editar ficha" hidden><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-editar"/></svg></button>
+    </div>
+  </header>
+  <section class="ficha-cabecera" aria-labelledby="nombreEstadisticas" id="cabeceraEstadisticas" hidden>
+    <div class="ficha-contenedor">
+      <div class="ficha-identidad">
+        <div class="ficha-avatar" aria-hidden="true"><span id="inicialesEstadisticas"></span><img id="fotoEstadisticas" alt="" width="64" height="64" hidden></div>
+        <div><h3 id="nombreEstadisticas"></h3><p id="usuarioEstadisticas"></p></div>
+      </div>
+      <div class="ficha-insignias">
+        <span id="objetivoEstadisticas"></span>
+        <span class="ficha-pendiente" id="pendienteEstadisticas" hidden><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-aviso"/></svg>Peso de esta semana: pendiente</span>
+      </div>
+      <button class="btn" id="pesosDesdeEstadisticas" type="button" data-accion-estadistica="pesos" hidden><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-carga"/></svg>Registrar pesos</button>
+    </div>
+  </section>
+  <div class="ficha-seguimiento ficha-contenedor">
+    <p class="ficha-estado" id="estadoEstadisticas" role="status"></p>
+    <button class="btn ghost accion-editor" type="button" id="reintentarEstadisticas" hidden>Reintentar</button>
+    <section id="metricasEstadisticas" aria-labelledby="tituloMetricas" hidden>
+      <h3 id="tituloMetricas">Resumen</h3>
+      <div class="ficha-metricas">
+        <article class="ficha-metrica"><h4><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-peso"/></svg>Peso actual</h4><strong id="metricaPeso"></strong><p id="detallePeso"></p></article>
+        <article class="ficha-metrica"><h4><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-lista"/></svg>Asistencia</h4><strong id="metricaAsistencia"></strong><p id="detalleAsistencia"></p></article>
+        <article class="ficha-metrica"><h4><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-carga"/></svg>Último entrenamiento</h4><strong id="metricaEntreno"></strong><p id="detalleEntreno"></p></article>
+        <article class="ficha-metrica"><h4><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-calendario"/></svg>Próxima revisión</h4><strong id="metricaRevision"></strong><p id="detalleRevision"></p></article>
+      </div>
+    </section>
+    <section class="ficha-graficos" id="graficosEstadisticas" aria-label="Evolución y estadísticas" hidden>
+      <article class="ficha-grafico" aria-labelledby="tituloGraficoPeso">
+        <div class="ficha-grafico-cabecera"><h3 id="tituloGraficoPeso">Evolución de peso (kg)</h3><span id="etiquetaGraficoPeso" hidden></span></div>
+        <p class="ficha-nota" id="notaGraficoPeso"></p>
+        <canvas id="graficoEvolucionPeso" role="img" aria-label="Gráfico del historial de pesajes" hidden></canvas>
+        <details id="detalleGraficoPeso" hidden><summary>Ver pesajes</summary><ul class="lista-registros" id="historialGraficoPeso"></ul></details>
+      </article>
+      <article class="ficha-grafico" aria-labelledby="tituloGraficoCargas">
+        <div class="ficha-grafico-cabecera"><h3 id="tituloGraficoCargas">Progreso de cargas</h3><span id="tipoGraficoCargas" hidden></span></div>
+        <p class="ficha-nota" id="notaGraficoCargas"></p>
+        <ul class="ficha-cargas-lista" id="listaGraficoCargas"></ul>
+      </article>
+      <article class="ficha-grafico" aria-labelledby="tituloGraficoSemana">
+        <h3 id="tituloGraficoSemana">Adherencia semanal</h3>
+        <p class="ficha-nota" id="notaGraficoSemana"></p>
+        <div class="ficha-adherencia" id="graficoAdherencia" hidden>
+          <div class="ficha-circulo" id="circuloAdherencia"><span></span></div>
+          <ul class="ficha-adherencia-lista" id="listaAdherencia"></ul>
+        </div>
+      </article>
+    </section>
+    <section id="accionesEstadisticas" aria-labelledby="tituloAccionesEstadisticas" hidden>
+      <h3 id="tituloAccionesEstadisticas">Acciones rápidas</h3>
+      <div class="ficha-acciones">
+        <button type="button" data-accion-estadistica="cuenta">Editar cuenta</button>
+        <button type="button" data-accion-estadistica="ficha">Ficha y peso</button>
+        <button type="button" data-accion-estadistica="historial">Historial de cargas</button>
+        <button type="button" data-accion-estadistica="rutina">Editar rutina</button>
+        <button type="button" data-accion-estadistica="pagos">Gestionar pagos</button>
+        <button type="button" data-accion-estadistica="horario">Editar horario</button>
+      </div>
+    </section>
+  </div>
+  <nav class="ficha-pestanas" id="navegacionEstadisticas" aria-label="Panel del entrenador" hidden>
+    <div class="ficha-contenedor">
+      <button type="button" id="irPanelEstadisticas"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-panel"/></svg>Panel</button>
+      <button type="button" id="irAtletasEstadisticas" aria-current="page"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-atletas"/></svg>Atletas</button>
+      <button type="button" id="irRutinasEstadisticas"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-lista"/></svg>Rutinas</button>
+      <button type="button" data-accion-estadistica="horario"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-calendario"/></svg>Calendario</button>
+      <button type="button" data-accion-estadistica="perfil"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-perfil"/></svg>Perfil</button>
+    </div>
+  </nav>
+</dialog>
 <script>
 (function(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1316,6 +1492,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('omitirBienvenida').onclick=function(){if(!guardandoBienvenida)guardarBienvenida(true);};
 
   function volverAlAcceso(){
+    if(dialogoEstadisticas.open)dialogoEstadisticas.close();
     if($('dialogoCarga').open)$('dialogoCarga').close();
     if(dialogoBienvenida.open)dialogoBienvenida.close();
     if($('dialogoEntrenador').open)$('dialogoEntrenador').close();
@@ -1398,7 +1575,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       editar.onclick=function(){editarAlumno(alumno);};
       var acciones=element('div');
       acciones.className='acciones-editor';
-      acciones.append(editar,
+      var seguimiento=botonEditor('Ver estadísticas',function(){abrirEstadisticas(alumno);});
+      seguimiento.classList.remove('ghost');
+      seguimiento.setAttribute('aria-haspopup','dialog');
+      acciones.append(seguimiento,editar,
         botonEditor('Ficha y peso',function(){verFicha(alumno);}),
         botonEditor('Pagos',function(){verPagos(alumno);}),
         botonEditor('Gestionar cuenta',function(){gestionarAtleta(alumno);}),
@@ -1840,9 +2020,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('lunesPeso').onchange=rellenarPeso;
   async function verFicha(alumno){
     fichaActiva=alumno;
-    $('formFicha').reset();$('formPeso').reset();
+    $('formFicha').reset();$('formPeso').reset();$('formSeguimientoAtleta').reset();
     $('camposFicha').disabled=true;
-    $('errorFicha').textContent='';$('errorPeso').textContent='';
+    $('errorFicha').textContent='';$('errorPeso').textContent='';$('estadoSeguimientoAtleta').textContent='';
     $('avisoFicha').textContent='Cargando ficha…';
     $('avisoPeso').textContent='';$('pesosAnteriores').replaceChildren();
     fichaAlumno.showModal();
@@ -1855,6 +2035,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       $('fichaTel').value=detalles?.phone||'';
       $('fichaAltura').value=detalles?.height??'';
       actualizarFicha(datos,true);
+      rellenarSeguimiento(datos.tracking);
       $('avisoFicha').textContent='';
       $('camposFicha').disabled=false;
     }catch(error){
@@ -1864,7 +2045,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('cerrarFicha').onclick=function(){fichaAlumno.close();};
   fichaAlumno.addEventListener('close',function(){
     fichaActiva=null;datosFicha=null;
-    $('formFicha').reset();$('formPeso').reset();
+    $('formFicha').reset();$('formPeso').reset();$('formSeguimientoAtleta').reset();
     $('pesosAnteriores').replaceChildren();
   });
   async function guardarFicha(path,campos,errorId,aplicar){
@@ -1900,6 +2081,18 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       renderAlumnos(alumno.id);
       $('avisoFicha').textContent='Peso semanal guardado.';
     });
+  });
+  function rellenarSeguimiento(tracking){
+    $('metaPesoAtleta').value=tracking.goal_kg==null?'':String(tracking.goal_kg).replace('.',',');
+    $('proximaRevisionAtleta').value=tracking.review_date||'';
+  }
+  $('formSeguimientoAtleta').addEventListener('submit',function(e){
+    e.preventDefault();
+    guardarFicha('athlete-tracking',{goal_kg:$('metaPesoAtleta').value,review_date:$('proximaRevisionAtleta').value},
+      'estadoSeguimientoAtleta',function(datos){
+        rellenarSeguimiento(datos.tracking);
+        $('estadoSeguimientoAtleta').textContent='Meta y revisión guardadas.';
+      });
   });
 
   var dialogoCargasEntrenador=$('dialogoCargasEntrenador');
@@ -2754,6 +2947,221 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       }
     });
   }
+
+  var dialogoEstadisticas=$('fichaEstadisticas'),vistaEstadisticas=null;
+  var formatoFechaGrafico=new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short'});
+  var formatoDiaRevision=new Intl.DateTimeFormat('es-ES',{weekday:'long'});
+  var formatoCambioKg=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2,signDisplay:'exceptZero'});
+  var canvasPeso=$('graficoEvolucionPeso');
+
+  function fechaDeFicha(fecha){return new Date(fecha+'T12:00:00');}
+  function fechaBreve(fecha){return formatoFechaGrafico.format(fechaDeFicha(fecha));}
+  function deltaPeso(peso){return formatoCambioKg.format(peso)+' kg';}
+  function abrirEstadisticas(atleta){
+    var seguimiento={atleta:atleta,datos:null};
+    vistaEstadisticas=seguimiento;
+    ['cabeceraEstadisticas','metricasEstadisticas','graficosEstadisticas','accionesEstadisticas'].forEach(function(id){$(id).hidden=true;});
+    $('navegacionEstadisticas').hidden=!atleta;
+    $('editarDesdeEstadisticas').hidden=!atleta;
+    $('pesosDesdeEstadisticas').hidden=!atleta;
+    $('tituloEstadisticas').textContent=atleta?'Ficha de Atleta':'Mis estadísticas';
+    $('detalleGraficoPeso').open=false;
+    dialogoEstadisticas.showModal();
+    dialogoEstadisticas.scrollTop=0;
+    cargarEstadisticas(seguimiento);
+  }
+  async function cargarEstadisticas(seguimiento){
+    var solicitud={};
+    seguimiento.solicitud=solicitud;
+    if(!seguimiento.datos)$('estadoEstadisticas').textContent='Cargando estadísticas…';
+    $('reintentarEstadisticas').hidden=true;
+    try{
+      var datos=await api('athlete-stats'+(seguimiento.atleta?'?id='+encodeURIComponent(seguimiento.atleta.id):''));
+      if(vistaEstadisticas!==seguimiento||seguimiento.solicitud!==solicitud||!dialogoEstadisticas.open)return;
+      seguimiento.datos=datos;
+      $('estadoEstadisticas').textContent='';
+      mostrarEstadisticas(datos,Boolean(seguimiento.atleta));
+    }catch(error){
+      if(vistaEstadisticas!==seguimiento||seguimiento.solicitud!==solicitud||!dialogoEstadisticas.open)return;
+      $('estadoEstadisticas').textContent=error.message||'No se pudieron cargar las estadísticas.';
+      $('reintentarEstadisticas').hidden=false;
+    }
+  }
+  function mostrarEstadisticas(datos,entrenador){
+    $('nombreEstadisticas').textContent=datos.name;
+    $('usuarioEstadisticas').textContent=datos.username?'@'+datos.username:'';
+    $('objetivoEstadisticas').textContent=datos.objective;
+    $('inicialesEstadisticas').textContent=datos.name.trim().split(/\s+/).slice(0,2)
+      .map(function(parte){return Array.from(parte)[0]||'';}).join('').toUpperCase();
+    var foto=$('fotoEstadisticas');
+    if(datos.photo_revision){
+      foto.src=urlFoto(vistaEstadisticas.atleta?.id||user,datos.photo_revision);
+      foto.hidden=false;
+    }else{
+      foto.removeAttribute('src');
+      foto.hidden=true;
+    }
+    $('inicialesEstadisticas').hidden=!foto.hidden;
+    var pesos=datos.weights,ultimo=pesos.at(-1),anterior=pesos.at(-2);
+    var pesaEstaSemana=ultimo?.date===datos.week;
+    $('pendienteEstadisticas').hidden=pesaEstaSemana;
+    $('metricaPeso').textContent=ultimo?textoCarga(ultimo.kg):'Sin pesajes';
+    var notasPeso=[];
+    if(datos.tracking.goal_kg!=null)notasPeso.push('Meta: '+textoCarga(datos.tracking.goal_kg));
+    if(ultimo&&anterior)notasPeso.push(deltaPeso(ultimo.kg-anterior.kg)+' desde el pesaje anterior');
+    else if(ultimo)notasPeso.push('Último pesaje: '+fechaBreve(ultimo.date));
+    $('detallePeso').textContent=notasPeso.join(' · ');
+    var asistencia=datos.attendance;
+    $('metricaAsistencia').textContent=asistencia.percent==null?'Sin datos':asistencia.percent+' %';
+    $('detalleAsistencia').textContent=asistencia.percent==null?'Según el horario y los entrenamientos registrados'
+      :asistencia.recorded+'/'+asistencia.days+' días programados con registro · últimos 30 días';
+    var entreno=datos.last_training;
+    if(entreno){
+      var dias=(Date.parse(datos.today)-Date.parse(entreno.date))/86400000;
+      var fechaEntreno=dias===0?'Hoy':dias===1?'Ayer':fechaBreve(entreno.date);
+      $('metricaEntreno').textContent=entreno.title?fechaEntreno+' · '+entreno.title:fechaEntreno;
+      $('detalleEntreno').textContent=entreno.percent==null
+        ?entreno.exercises+(entreno.exercises===1?' ejercicio registrado':' ejercicios registrados')
+        :entreno.percent+' % de la rutina completado';
+    }else{
+      $('metricaEntreno').textContent='Sin registros';
+      $('detalleEntreno').textContent='Aún no hay entrenamientos anotados';
+    }
+    var revision=datos.tracking.review_date;
+    $('metricaRevision').textContent=revision?formatoDiaRevision.format(fechaDeFicha(revision)):'Por programar';
+    $('detalleRevision').textContent=[revision?fechaCorta(revision):'',pesaEstaSemana?'':'Pendiente de pesaje'].filter(Boolean).join(' · ');
+    $('cabeceraEstadisticas').hidden=false;
+    $('metricasEstadisticas').hidden=false;
+    $('graficosEstadisticas').hidden=false;
+    $('accionesEstadisticas').hidden=!entrenador;
+    $('etiquetaGraficoPeso').hidden=!ultimo;
+    $('etiquetaGraficoPeso').textContent=ultimo?textoCarga(ultimo.kg):'';
+    $('notaGraficoPeso').textContent=ultimo?'Pesajes semanales':'Todavía no hay pesajes guardados.';
+    $('detalleGraficoPeso').hidden=!ultimo;
+    $('historialGraficoPeso').replaceChildren(...pesos.slice().reverse().map(function(peso){
+      return element('li',fechaCorta(peso.date)+' · '+textoCarga(peso.kg));
+    }));
+    canvasPeso.hidden=!ultimo;
+    dibujarGraficoPeso();
+    mostrarProgresoCargas(datos.strength);
+    mostrarAdherencia(datos.adherence,datos.week);
+  }
+  function dibujarGraficoPeso(){
+    var pesos=vistaEstadisticas?.datos?.weights;
+    if(!dialogoEstadisticas.open||canvasPeso.hidden||!pesos?.length)return;
+    var ancho=canvasPeso.clientWidth,alto=canvasPeso.clientHeight;
+    var ctx=canvasPeso.getContext('2d');
+    if(!ctx||!ancho||!alto)return;
+    var ratio=Math.min(window.devicePixelRatio||1,3);
+    canvasPeso.width=Math.round(ancho*ratio);canvasPeso.height=Math.round(alto*ratio);
+    ctx.scale(ratio,ratio);
+    var valores=pesos.map(function(peso){return peso.kg;});
+    var min=Math.min(...valores),max=Math.max(...valores),rango=Math.max(max-min,1);
+    var intervalo=rango/3,escala=Math.pow(10,Math.floor(Math.log10(intervalo)));
+    var paso=[1,2,5,10].find(function(multiplo){return multiplo*escala>=intervalo;})*escala;
+    var inferior=Math.max(0,Math.floor((min-rango*.12)/paso)*paso),superior=Math.ceil((max+rango*.12)/paso)*paso;
+    var fechas=pesos.map(function(peso){return Date.parse(peso.date);});
+    var desde=fechas[0],hasta=fechas.at(-1),izquierda=44,derecha=ancho-15,techo=9,suelo=alto-24;
+    var puntos=pesos.map(function(peso,i){
+      return {x:hasta===desde?(izquierda+derecha)/2:izquierda+(derecha-izquierda)*(fechas[i]-desde)/(hasta-desde),
+        y:suelo-(suelo-techo)*(peso.kg-inferior)/(superior-inferior)};
+    });
+    ctx.font='11px system-ui, sans-serif';ctx.textBaseline='middle';ctx.fillStyle='#5d6576';
+    ctx.strokeStyle='#e5e9f1';ctx.lineWidth=1;
+    var divisiones=Math.round((superior-inferior)/paso);
+    for(var i=0;i<=divisiones;i++){
+      var y=techo+i*(suelo-techo)/divisiones;
+      ctx.fillText(formatoKg.format(superior-i*paso),0,y);
+      ctx.beginPath();ctx.moveTo(izquierda,y);ctx.lineTo(derecha,y);ctx.stroke();
+    }
+    function trazar(){
+      ctx.beginPath();ctx.moveTo(puntos[0].x,puntos[0].y);
+      puntos.slice(1).forEach(function(punto,index){
+        var previo=puntos[index],mitad=(previo.x+punto.x)/2;
+        ctx.bezierCurveTo(mitad,previo.y,mitad,punto.y,punto.x,punto.y);
+      });
+    }
+    if(puntos.length>1){
+      trazar();ctx.lineTo(derecha,suelo);ctx.lineTo(izquierda,suelo);ctx.closePath();
+      var fondo=ctx.createLinearGradient(0,techo,0,suelo);
+      fondo.addColorStop(0,'#e5393540');fondo.addColorStop(1,'#e5393504');
+      ctx.fillStyle=fondo;ctx.fill();
+      trazar();ctx.strokeStyle='#c42830';ctx.lineWidth=2.5;ctx.stroke();
+    }
+    var bordeEtiqueta=-Infinity;
+    puntos.forEach(function(punto,index){
+      var final=index===puntos.length-1;
+      ctx.beginPath();ctx.arc(punto.x,punto.y,final?5:3,0,Math.PI*2);ctx.fillStyle=final?'#ae1f27':'#d32f2f';ctx.fill();
+      var etiqueta=fechaBreve(pesos[index].date),anchoEtiqueta=ctx.measureText(etiqueta).width;
+      var inicio=Math.min(ancho-anchoEtiqueta,punto.x-anchoEtiqueta/2);
+      if(final||inicio>=bordeEtiqueta+12&&inicio+anchoEtiqueta<derecha-34){
+        ctx.fillStyle='#5d6576';ctx.fillText(etiqueta,inicio,suelo+14);bordeEtiqueta=inicio+anchoEtiqueta;
+      }
+    });
+  }
+  function mostrarProgresoCargas(strength){
+    var lifts=strength.lifts,estimado=strength.kind==='estimated',escala=Math.max(1,...lifts.map(function(lift){return lift.kg;}));
+    $('tipoGraficoCargas').hidden=!lifts.length;
+    $('tipoGraficoCargas').textContent=estimado?'1RM estimado':'Peso registrado';
+    $('notaGraficoCargas').textContent=!lifts.length?'Todavía no hay cargas registradas en los últimos 180 días.'
+      :estimado?'Estimación a partir del peso y las repeticiones de cada serie. Cambios frente al registro anterior.'
+        :'Últimas cargas y cambios frente al registro anterior.';
+    $('listaGraficoCargas').replaceChildren(...lifts.map(function(lift){
+      var fila=element('li'),linea=element('div'),cifra=element('span',textoCarga(lift.kg));
+      linea.className='ficha-carga-linea';
+      if(lift.previous!=null){
+        var cambio=element('small',deltaPeso(lift.kg-lift.previous));
+        cambio.toggleAttribute('data-baja',lift.kg<lift.previous);
+        cifra.append(cambio);
+      }
+      linea.append(element('strong',lift.name),cifra);
+      var pista=element('div'),barra=element('i');
+      pista.className='ficha-carga-pista';pista.setAttribute('aria-hidden','true');
+      barra.style.width=(100*lift.kg/escala)+'%';pista.append(barra);
+      fila.append(linea,pista);
+      return fila;
+    }));
+  }
+  function mostrarAdherencia(dias,fecha){
+    var hechos=dias.filter(function(dia){return dia.state==='done'||dia.state==='logged';}).length;
+    var estados={done:['✓','Completado'],logged:['✓','Registrado'],partial:['◐','Parcial'],pending:['…','Pendiente'],missing:['–','Sin registro']};
+    $('notaGraficoSemana').textContent=dias.length?'Semana del '+fechaBreve(fecha):'Todavía no hay entrenamientos programados o registrados esta semana.';
+    $('graficoAdherencia').hidden=!dias.length;
+    $('circuloAdherencia').style.setProperty('--progreso',(dias.length?100*hechos/dias.length:0)+'%');
+    $('circuloAdherencia').querySelector('span').textContent=hechos+'/'+dias.length;
+    $('circuloAdherencia').setAttribute('aria-label',hechos+' de '+dias.length+' días completados o registrados');
+    $('listaAdherencia').replaceChildren(...dias.map(function(dia){
+      var fila=element('li'),icono=element('span',estados[dia.state][0]);
+      icono.className='ficha-destado';icono.dataset.estado=dia.state;icono.setAttribute('aria-hidden','true');
+      fila.append(icono,element('span',semana[dia.weekday]+' · '+dia.title+' · '+estados[dia.state][1]));
+      return fila;
+    }));
+  }
+  new ResizeObserver(dibujarGraficoPeso).observe(canvasPeso);
+  $('fotoEstadisticas').onerror=function(){this.hidden=true;$('inicialesEstadisticas').hidden=false;};
+  dialogoEstadisticas.addEventListener('close',function(){
+    if(!dialogoEstadisticas.open){vistaEstadisticas=null;$('fotoEstadisticas').removeAttribute('src');}
+  });
+  $('misEstadisticas').onclick=function(){abrirEstadisticas(null);};
+  $('reintentarEstadisticas').onclick=function(){if(vistaEstadisticas)cargarEstadisticas(vistaEstadisticas);};
+  $('volverEstadisticas').onclick=$('irAtletasEstadisticas').onclick=function(){dialogoEstadisticas.close();};
+  $('irPanelEstadisticas').onclick=function(){dialogoEstadisticas.close();vistaPanel('inicio',true);};
+  $('irRutinasEstadisticas').onclick=function(){dialogoEstadisticas.close();$('verRutinas').click();};
+  dialogoEstadisticas.addEventListener('click',function(e){
+    var accion=e.target.closest('[data-accion-estadistica]')?.dataset.accionEstadistica;
+    var seguimiento=vistaEstadisticas;
+    if(!accion||!seguimiento?.atleta)return;
+    if(accion==='perfil'){$('miCuenta').click();return;}
+    var atleta=alumnos.find(function(alumno){return alumno.id===seguimiento.atleta.id;})||seguimiento.atleta;
+    var acciones={ficha:[fichaAlumno,verFicha],pesos:[dialogoCargasEntrenador,abrirCargasEntrenador],
+      cuenta:[dialogoAtleta,editarAlumno],historial:[historialAlumno,verHistorial],
+      rutina:[rutina,mostrarEditor],pagos:[dialogoPagos,verPagos],horario:[editorHorario,editarHorario]};
+    var [dialogo,abrir]=acciones[accion];
+    dialogo.addEventListener('close',function(){
+      if(dialogoEstadisticas.open&&vistaEstadisticas===seguimiento)cargarEstadisticas(seguimiento);
+    },{once:true});
+    abrir(atleta);
+  });
 
   function vistaAtleta(vista){
     var principal=vista==='panel';

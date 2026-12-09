@@ -25,6 +25,8 @@ from urllib.request import Request, urlopen
 from cryptography.fernet import Fernet
 from PIL import Image, ImageOps
 
+from athlete_stats import training_stats
+
 ROOT = Path(__file__).resolve().parent
 DATABASE_URL = os.environ.get("DATABASE_URL")
 STAFF_ROLES = {"coach", "owner"}
@@ -105,6 +107,10 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS body_weights (
         account TEXT NOT NULL, monday TEXT NOT NULL, weight INTEGER NOT NULL,
         PRIMARY KEY (account, monday)
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS athlete_tracking (
+        account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+        goal_weight INTEGER, review_date TEXT
     )""")
     db.execute("""CREATE TABLE IF NOT EXISTS exercise_loads (
         account TEXT NOT NULL, exercise TEXT NOT NULL, training_date TEXT NOT NULL,
@@ -561,6 +567,15 @@ class Handler(BaseHTTPRequestHandler):
             if not row or (row["role"] not in STAFF_ROLES and target != row["id"]):
                 return self.reply(403, {"error": "Tu cuenta no tiene acceso a esta foto."})
             return self.profile_photo(target)
+        if path == "/api/athlete-stats":
+            row, _ = self.account()
+            target = parse_qs(url.query).get("id", [""])[0]
+            if not row or (row["role"] not in STAFF_ROLES and (row["role"] != "student" or target not in {"", row["id"]})):
+                return self.reply(403, {"error": "Tu cuenta no tiene acceso a estas estadísticas."})
+            athlete = self.student_row(row["id"] if row["role"] == "student" else target)
+            if not athlete:
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            return self.reply(200, self.athlete_statistics(athlete))
         if path in {"/api/student-record", "/api/student-history", "/api/training-loads", "/api/coach-training-loads"}:
             row, _ = self.account()
             allowed_roles = {"student"} if path == "/api/training-loads" else STAFF_ROLES
@@ -650,6 +665,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/students": self.save_student,
             "/api/coach-notice": lambda values: self.send_coach_notice(row, values),
             "/api/student-record": self.save_student_record,
+            "/api/athlete-tracking": self.save_athlete_tracking,
             "/api/body-weight": self.save_body_weight,
             "/api/coach-training-loads": self.save_coach_training_loads,
             "/api/routine": self.save_routine,
@@ -1331,7 +1347,62 @@ class Handler(BaseHTTPRequestHandler):
     def student_row(self, account):
         if not isinstance(account, str) or not 1 <= len(account) <= 64 or "\x00" in account:
             return None
-        return db.execute("SELECT id, profile FROM accounts WHERE id=? AND role='student'", (account,)).fetchone()
+        return db.execute("SELECT id, username, profile FROM accounts WHERE id=? AND role='student'", (account,)).fetchone()
+
+    def athlete_tracking(self, account):
+        row = db.execute("SELECT goal_weight, review_date FROM athlete_tracking WHERE account=?", (account,)).fetchone()
+        return {"goal_kg": measurement(row["goal_weight"]), "review_date": row["review_date"]} if row else {
+            "goal_kg": None, "review_date": None}
+
+    def save_athlete_tracking(self, data):
+        athlete = self.student_row(data.get("id"))
+        if not athlete:
+            return self.reply(404, {"error": "Atleta no encontrado."})
+        try:
+            goal = numeric_measurement(data.get("goal_kg"), 1, 1000, optional=True)
+        except ValueError as error:
+            return self.reply(400, {"error": f"Meta de peso en kg. {error}"})
+        review = data.get("review_date")
+        if review not in (None, ""):
+            try:
+                if date.fromisoformat(review).isoformat() != review:
+                    raise ValueError
+            except (TypeError, ValueError):
+                return self.reply(400, {"error": "Introduce una fecha de revisión válida."})
+        account = athlete["id"]
+        with db.transaction():
+            if not self.lock_account(account):
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            db.execute("""INSERT INTO athlete_tracking (account, goal_weight, review_date) VALUES (?,?,?)
+                          ON CONFLICT (account) DO UPDATE SET goal_weight=excluded.goal_weight,
+                          review_date=excluded.review_date""", (account, goal, review or None))
+        return self.reply(200, self.student_record(account))
+
+    def athlete_statistics(self, athlete):
+        account = athlete["id"]
+        profile = json.loads(athlete["profile"])
+        current_date = today()
+        iso_date = current_date.isoformat()
+        profile_display = db.execute("""SELECT student_details.full_name, profile_photos.revision
+                                        FROM accounts LEFT JOIN student_details ON student_details.account=accounts.id
+                                        LEFT JOIN profile_photos ON profile_photos.account=accounts.id WHERE accounts.id=?""",
+                                     (account,)).fetchone()
+        weights = db.execute("""SELECT monday, weight FROM body_weights WHERE account=? AND monday<=?
+                                ORDER BY monday DESC LIMIT 8""", (account, iso_date)).fetchall()
+        dates = db.execute("""SELECT MIN(training_date) AS first_day, MAX(training_date) AS last_day
+                              FROM exercise_loads WHERE account=? AND athlete_recorded=1 AND training_date<=?""",
+                           (account, iso_date)).fetchone()
+        loads = db.execute("""SELECT exercise, training_date, name, weekday, weight, all_sets, repetitions_by_set, athlete_recorded
+                              FROM exercise_loads WHERE account=? AND training_date<=?
+                              AND (training_date>=? OR training_date=?)""",
+                           (account, iso_date, (current_date - timedelta(days=179)).isoformat(), dates["last_day"])).fetchall()
+        routine = {day["w"]: {"title": day["t"], "exercises": exercise_ids(day)} for day in profile["dias"]}
+        stats = training_stats(current_date, dates["first_day"], loads, self.training_schedule(account)["slots"], routine)
+        return {"name": profile_display["full_name"] or profile["corto"], "username": athlete["username"],
+                "objective": profile["objetivo"], "photo_revision": profile_display["revision"],
+                "today": iso_date, "week": monday_for(current_date).isoformat(),
+                "weights": [{"date": item["monday"], "kg": measurement(item["weight"])} for item in reversed(weights)],
+                "tracking": self.athlete_tracking(account), **stats}
 
     def student_record(self, account):
         details = db.execute("SELECT full_name, email, phone, height FROM student_details WHERE account=?",
@@ -1342,6 +1413,7 @@ class Handler(BaseHTTPRequestHandler):
         return {
             "details": {**dict(details), "height": measurement(details["height"])} if details else None,
             "weights": [{"monday": item["monday"], "kg": measurement(item["weight"])} for item in weights],
+            "tracking": self.athlete_tracking(account),
             "week": monday_for(current_date).isoformat(),
             "today": current_date.isoformat(),
         }
