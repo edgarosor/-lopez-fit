@@ -230,13 +230,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .lista-registros li .valoracion-regular{color:#624600}
 .lista-registros li .valoracion-mal{color:#8f202a}
 #errorEntrenamiento:not(:empty){margin:.75rem 0 0;color:#fff}
-.controles-foto{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;margin:1rem 0}
-.marco-foto{width:72px;height:72px;display:grid;place-items:center;overflow:hidden;border-radius:50%;border:2px solid #fff;background:#fff;color:var(--accent);font-weight:800;font-size:1.55rem}
+.zhero{--diametro-foto:clamp(6.6rem,28vw,8.5rem);margin-top:calc(var(--diametro-foto)/2 + 1rem);padding-top:.75rem}
+.controles-foto{display:flex;align-items:flex-end;flex-wrap:wrap;gap:.45rem .8rem;margin:calc(-1 * var(--diametro-foto)/2 - .75rem) 0 .85rem}
+.marco-foto{width:var(--diametro-foto);height:var(--diametro-foto);display:grid;place-items:center;overflow:hidden;border-radius:50%;border:4px solid #fff;background:#ffeff0;color:#a91f27;font-weight:800;font-size:2rem;flex:none;box-shadow:0 6px 16px #62272a3b}
 .marco-foto img{width:100%;height:100%;display:block;object-fit:cover}
-.acciones-foto{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
-.acciones-foto .quitar-foto{border-color:#fff}
-.acciones-foto p{flex-basis:100%;font-size:.875rem;margin:0}
-.acciones-foto p:empty{display:none}
+.controles-foto .btn{min-height:44px;margin-bottom:.3rem;border-radius:10px}
+.zhero .aviso-perfil{font-size:.87rem;margin:.5rem 0 0}
+.zhero .aviso-perfil:empty{display:none}
 .nombre-con-foto{display:inline-flex;align-items:center;vertical-align:middle;gap:.55rem}
 .nombre-con-foto img{border-radius:50%;object-fit:cover}
 .tarjeta-horario h3{margin:0}
@@ -410,6 +410,43 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .ficha-pestanas button[aria-current],.ficha-pestanas button:hover{color:var(--rojo-profundo);background:var(--rojo-suave)}
 .ficha-estado{font-size:.86rem;color:var(--gris-ficha);margin:.65rem 0 0}
 .ficha-estado:empty{display:none}
+.perfil-editor .ficha-nav .ficha-contenedor{grid-template-columns:74px minmax(0,1fr) 74px}
+.perfil-editor .ficha-nav .volver-perfil{width:44px}
+.perfil-editor .ficha-nav .guardar-perfil{font-size:.87rem;font-weight:800}
+.perfil-editor .ficha-nav button:disabled{opacity:.55;cursor:default}
+.perfil-editor .avatar-editor{--diametro-foto:clamp(6.8rem,28vw,8rem);position:relative;margin:0 auto .65rem;width:var(--diametro-foto)}
+.perfil-editor .avatar-editor .marco-foto{border-color:#ffe8e9;box-shadow:0 5px 16px #7f151452}
+.perfil-editor .ficha-cabecera{text-align:center;padding:1.35rem 0 1.15rem}
+.perfil-editor .ficha-cabecera h3{font-size:clamp(1.46rem,6.2vw,2rem);font-stretch:normal;margin:0 .25rem .22rem;overflow-wrap:anywhere;line-height:1.12}
+.perfil-editor .ficha-cabecera p{margin:0;color:#fff4f4;font-size:.86rem;overflow-wrap:anywhere}
+.perfil-editor .foto-camara{position:absolute;bottom:-.05rem;right:-.45rem;border:2px solid #fff;border-radius:50%;background:#fff;color:var(--rojo-profundo);display:grid;place-items:center;width:44px;height:44px;cursor:pointer;box-shadow:0 2px 6px #66171755}
+.perfil-editor .eliminar-foto-editor{background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:.18em;margin-top:.3rem;min-height:40px;font:inherit;font-weight:650;font-size:.76rem;cursor:pointer}
+.perfil-formulario{margin:0;padding:1rem 0 1.25rem;display:grid;gap:.75rem}
+.perfil-formulario fieldset{border:0;margin:0;padding:0;min-width:0;display:grid;gap:.75rem}
+.perfil-editor .perfil-bloque{background:#fff;border:1px solid var(--borde-ficha);border-radius:14px;padding:.82rem .85rem;box-shadow:0 2px 6px #26314b05}
+.perfil-bloque h3{color:var(--rojo-profundo);font-stretch:normal;font-size:.75rem;font-weight:800;letter-spacing:.065em;line-height:1.28;margin:0 0 .63rem;text-transform:uppercase}
+.perfil-campo{margin-top:.62rem;min-width:0}
+.perfil-campo label{display:block;color:var(--texto-ficha);font-weight:750;font-size:.83rem;margin-bottom:.22rem}
+.perfil-campo input,.perfil-campo select{font:inherit;font-size:1rem;line-height:1.3;color:var(--texto-ficha);display:block;text-align:left;width:100%;min-width:0;min-height:44px;padding:.56rem .69rem;border:1px solid #dfe4ed;border-radius:8px;background:#fcfdff}
+.perfil-campo :is(input,select):focus{outline:2px solid #c3272c;outline-offset:1px}
+.perfil-campo input[readonly]{color:#424a5a;background:#f3f5f8}
+.perfil-campo-icono{position:relative}
+.perfil-campo-icono input{padding-right:3rem}
+.perfil-campo-icono input.con-arroba{padding-left:1.75rem}
+.perfil-arroba{position:absolute;left:.69rem;top:50%;transform:translateY(-50%);color:var(--gris-ficha);pointer-events:none}
+.perfil-campo-icono>.ficha-icono{color:#646e7f;position:absolute;top:50%;right:.8rem;transform:translateY(-50%);pointer-events:none}
+.perfil-campo-icono button{background:none;border:0;color:#535d70;position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:center;border-radius:8px;cursor:pointer}
+.perfil-campo .perfil-ayuda{font-size:.73rem;line-height:1.36;display:flex;align-items:flex-start;gap:.28rem;margin:.35rem 0 0;color:var(--gris-ficha)}
+.perfil-campo .perfil-ayuda-usuario{color:#794310}
+.perfil-ayuda .ficha-icono{width:.9rem;height:.9rem}
+.perfil-campo .perfil-cambiar-clave{background:none;border:0;color:var(--rojo-profundo);font:inherit;font-size:.83rem;font-weight:750;cursor:pointer;min-height:44px;padding:0;text-align:left}
+.perfil-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.perfil-formulario .perfil-confirmar{background:var(--rojo-ficha);border-color:var(--rojo-ficha);border-radius:9px;width:100%;margin:0}
+.perfil-formulario .perfil-confirmar:disabled{opacity:.55;cursor:default}
+.perfil-editor .perfil-error{color:#8e2028;background:#fff1f1;border-radius:9px;font-size:.83rem;line-height:1.35;padding:.6rem .75rem;margin:.65rem 0 0}
+.perfil-editor .perfil-error:empty{display:none}
+.perfil-editor .ficha-pestanas button:disabled{opacity:.55;cursor:default}
+#tituloHorarioAtleta{scroll-margin-top:5rem}
 @media(min-width:650px){
   .ficha-metricas{grid-template-columns:repeat(4,minmax(0,1fr))}
   .ficha-grafico:not(:first-child){grid-column:auto}
@@ -575,18 +612,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <p id="detalleAvisoPago"></p>
       </section>
       <section class="zhero">
-        <p class="zk">Zona de atletas</p>
         <div class="controles-foto">
           <div class="marco-foto">
             <span id="inicialesPerfil" aria-hidden="true"></span>
-            <img id="fotoPerfil" alt="Tu foto de perfil" width="72" height="72" hidden>
+            <img id="fotoPerfil" alt="Tu foto de perfil" width="136" height="136" hidden>
           </div>
-          <div class="acciones-foto">
-            <input type="file" id="archivoFoto" accept="image/*" aria-label="Elegir foto de perfil" hidden>
-            <button class="btn light accion-editor" type="button" id="elegirFoto">Añadir foto de perfil</button>
-            <button class="btn accion-editor quitar-foto" type="button" id="quitarFoto" hidden>Quitar foto</button>
-            <p id="estadoFoto" role="status"></p>
-          </div>
+          <button class="btn light accion-editor" type="button" id="editarPerfilAtleta" aria-haspopup="dialog">Editar perfil</button>
         </div>
         <h2 id="zhola" tabindex="-1"></h2>
         <div class="zchips"><span id="zobj"></span><span id="zdias"></span></div>
@@ -594,9 +625,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         <button class="btn acceso-uniforme" id="verUniformes" type="button" aria-controls="uniformesAtleta">Tienda</button>
         <button class="btn acceso-uniforme" id="misEstadisticas" type="button" aria-haspopup="dialog">Mis estadísticas</button>
         <p id="errorEntrenamiento" role="alert"></p>
+        <p class="aviso-perfil" id="avisoPerfilAtleta" role="status"></p>
       </section>
       <section class="ficha tarjeta-horario" aria-labelledby="tituloHorarioAtleta">
-        <h3 id="tituloHorarioAtleta">Mi horario de entrenamiento</h3>
+        <h3 id="tituloHorarioAtleta" tabindex="-1">Mi horario de entrenamiento</h3>
         <p class="horario-zona">Horario semanal · Hora de Madrid</p>
         <p id="sinHorarioAtleta">Tu entrenador todavía no ha asignado un horario.</p>
         <ul class="horario-lista" id="horarioAtleta"></ul>
@@ -1146,7 +1178,94 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <symbol id="ficha-icono-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
   <symbol id="ficha-icono-atletas" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 1 1 0 6m5 9v-2a4 4 0 0 0-3-4"/></symbol>
   <symbol id="ficha-icono-perfil" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1"/></symbol>
+  <symbol id="ficha-icono-camara" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+  <symbol id="ficha-icono-candado" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
+  <symbol id="ficha-icono-ojo" viewBox="0 0 24 24"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></symbol>
 </svg>
+<dialog id="dialogoPerfilAtleta" class="estadisticas perfil-editor" aria-labelledby="tituloPerfilAtleta">
+  <header class="ficha-nav">
+    <div class="ficha-contenedor">
+      <button class="volver-perfil" id="volverPerfilAtleta" type="button" aria-label="Volver" autofocus><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-atras"/></svg></button>
+      <h2 id="tituloPerfilAtleta">Editar perfil</h2>
+      <button class="guardar-perfil" id="guardarPerfilArriba" type="submit" form="formPerfilAtleta" disabled>Guardar</button>
+    </div>
+  </header>
+  <section class="ficha-cabecera" id="cabeceraPerfilEditor" aria-labelledby="nombrePerfilEditor" hidden>
+    <div class="ficha-contenedor">
+      <div class="avatar-editor">
+        <div class="marco-foto">
+          <span id="inicialesPerfilEditor" aria-hidden="true"></span>
+          <img id="fotoPerfilEditor" alt="Tu foto de perfil" width="128" height="128" hidden>
+        </div>
+        <input id="archivoFotoPerfilEditor" type="file" accept="image/*" aria-label="Seleccionar foto de perfil" hidden>
+        <button class="foto-camara" id="cambiarFotoPerfilEditor" type="button" aria-label="Cambiar foto"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-camara"/></svg></button>
+      </div>
+      <h3 id="nombrePerfilEditor"></h3>
+      <p id="objetivoPerfilEditor"></p>
+      <button class="eliminar-foto-editor" id="quitarFotoPerfilEditor" type="button" hidden>Eliminar foto</button>
+    </div>
+  </section>
+  <div class="ficha-contenedor">
+    <p class="ficha-estado" id="estadoPerfilEditor" role="status"></p>
+    <p class="perfil-error" id="errorPerfilEditor" role="alert" tabindex="-1"></p>
+    <button class="btn ghost accion-editor" id="reintentarPerfilEditor" type="button" hidden>Reintentar</button>
+    <form class="perfil-formulario" id="formPerfilAtleta" hidden>
+      <fieldset id="camposPerfilAtleta">
+        <section class="perfil-bloque" aria-labelledby="datosCuentaPerfil">
+          <h3 id="datosCuentaPerfil">Información de la cuenta</h3>
+          <div class="perfil-campo">
+            <label for="usuarioPerfilEditor">Nombre de usuario</label>
+            <div class="perfil-campo-icono">
+              <span class="perfil-arroba" id="arrobaPerfilEditor" aria-hidden="true">@</span>
+              <input id="usuarioPerfilEditor" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" aria-describedby="avisoUsuarioPerfil" required>
+              <svg class="ficha-icono" id="candadoPerfilEditor" aria-hidden="true" hidden><use href="#ficha-icono-candado"/></svg>
+            </div>
+            <p class="perfil-ayuda perfil-ayuda-usuario" id="avisoUsuarioPerfil"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-aviso"/></svg><span></span></p>
+          </div>
+          <div class="perfil-campo"><label for="nombreCompletoPerfil">Nombre completo</label><input id="nombreCompletoPerfil" autocomplete="name" maxlength="150" required></div>
+          <div class="perfil-campo"><label for="correoPerfilEditor">Correo electrónico</label><input id="correoPerfilEditor" type="email" autocomplete="email" maxlength="254"></div>
+          <div class="perfil-campo"><label for="telefonoPerfilEditor">Teléfono</label><input id="telefonoPerfilEditor" type="tel" autocomplete="tel" maxlength="40"></div>
+        </section>
+        <section class="perfil-bloque" aria-labelledby="seguridadPerfil">
+          <h3 id="seguridadPerfil">Seguridad</h3>
+          <div class="perfil-campo">
+            <label for="claveActualPerfil">Clave actual</label>
+            <div class="perfil-campo-icono">
+              <input id="claveActualPerfil" type="password" autocomplete="current-password" maxlength="128" placeholder="Introduce tu clave actual" aria-describedby="ayudaClavePerfil">
+              <button type="button" id="mostrarClavePerfil" aria-label="Mostrar clave actual" aria-pressed="false"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-ojo"/></svg></button>
+            </div>
+            <p class="perfil-ayuda" id="ayudaClavePerfil" hidden>Confirma tu clave para cambiar el usuario o la contraseña.</p>
+            <button class="perfil-cambiar-clave" id="cambiarClavePerfil" type="button" aria-controls="camposNuevaClavePerfil" aria-expanded="false">Cambiar clave →</button>
+          </div>
+          <div id="camposNuevaClavePerfil" hidden>
+            <div class="perfil-campo"><label for="claveNuevaPerfil">Clave nueva</label><input id="claveNuevaPerfil" type="password" autocomplete="new-password" minlength="4" maxlength="128" disabled></div>
+            <div class="perfil-campo"><label for="repetirClavePerfil">Repite la clave nueva</label><input id="repetirClavePerfil" type="password" autocomplete="new-password" maxlength="128" disabled></div>
+          </div>
+        </section>
+        <section class="perfil-bloque" aria-labelledby="datosFisicosPerfil">
+          <h3 id="datosFisicosPerfil">Datos físicos y métricas</h3>
+          <div class="perfil-par">
+            <div class="perfil-campo"><label for="pesoPerfilEditor">Peso actual (kg)</label><input id="pesoPerfilEditor" aria-describedby="ayudaPesoPerfil" placeholder="Sin pesaje" readonly></div>
+            <div class="perfil-campo"><label for="estaturaPerfilEditor">Estatura (cm)</label><input id="estaturaPerfilEditor" inputmode="decimal" maxlength="20" autocomplete="off"></div>
+          </div>
+          <p class="ficha-nota" id="ayudaPesoPerfil">Tu entrenador registra el peso semanal.</p>
+          <div class="perfil-campo"><label for="metaPerfilEditor">Objetivo principal</label><select id="metaPerfilEditor"></select></div>
+          <div class="perfil-campo"><label for="nacimientoPerfilEditor">Fecha de nacimiento</label><input id="nacimientoPerfilEditor" type="date" min="1900-01-01" autocomplete="bday"></div>
+        </section>
+        <button class="btn perfil-confirmar" id="guardarPerfilAbajo" type="submit" disabled>Guardar cambios</button>
+      </fieldset>
+    </form>
+  </div>
+  <nav class="ficha-pestanas" aria-label="Zona de atletas">
+    <div class="ficha-contenedor">
+      <button type="button" data-pestana-perfil="panel"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-panel"/></svg>Panel</button>
+      <button type="button" data-pestana-perfil="estadisticas"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-atletas"/></svg>Estadísticas</button>
+      <button type="button" data-pestana-perfil="rutina"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-lista"/></svg>Rutinas</button>
+      <button type="button" data-pestana-perfil="horario"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-calendario"/></svg>Calendario</button>
+      <button type="button" data-pestana-perfil="perfil" aria-current="page"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-perfil"/></svg>Perfil</button>
+    </div>
+  </nav>
+</dialog>
 <dialog id="fichaEstadisticas" class="estadisticas" aria-labelledby="tituloEstadisticas">
   <header class="ficha-nav">
     <div class="ficha-contenedor">
@@ -1332,20 +1451,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       if(session.role==='coach')preparacionPush=prepararNotificaciones(session);
       return;
     }
-    abrir(session.id,session.profile,session.photo_revision,session.schedule||[],session.billing||{current:null,history:[]});
+    abrir(session.id,session.profile,session.photo_revision,session.schedule||[],session.billing||{current:null,history:[]},session.full_name);
     if(session.first_access)mostrarBienvenida(session);
     preparacionPush=prepararNotificaciones(session);
   }
-  function abrir(id,c,revisionFoto,schedule,billing){
+  function abrir(id,c,revisionFoto,schedule,billing,nombre){
     user=id;perfil=c;
-    $('inicialesPerfil').textContent=c.corto.trim().split(/\s+/).slice(0,2).map(function(palabra){
-      return Array.from(palabra)[0]||'';
-    }).join('').toUpperCase();
-    $('estadoFoto').textContent='';
+    mostrarNombrePerfil(nombre||c.corto);
+    $('avisoPerfilAtleta').textContent='';
     mostrarFoto(revisionFoto);
     mostrarHorario(schedule);
     mostrarPagosAtleta(billing);
-    $('zhola').textContent='Hola, '+c.corto;
     $('zobj').textContent='Objetivo: '+c.objetivo;
     $('zdias').textContent=c.dias.length+' días a la semana';
     vistaAtleta('panel');$('verRutina').hidden=!c.dias.length;
@@ -1355,16 +1471,20 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function urlFoto(id,revision){
     return './api/profile-photo?id='+encodeURIComponent(id)+'&v='+encodeURIComponent(revision);
   }
+  function inicialesDePerfil(nombre){
+    return nombre.trim().split(/\s+/).slice(0,2).map(function(palabra){return Array.from(palabra)[0]||'';}).join('').toUpperCase();
+  }
+  function mostrarNombrePerfil(nombre){
+    $('inicialesPerfil').textContent=inicialesDePerfil(nombre);
+    $('zhola').textContent='Hola, '+nombre;
+  }
+  function pintarAvatar(foto,iniciales,ruta){
+    if(ruta)foto.src=ruta;
+    else foto.removeAttribute('src');
+    foto.hidden=!ruta;iniciales.hidden=!!ruta;
+  }
   function mostrarFoto(revision){
-    var foto=$('fotoPerfil'),iniciales=$('inicialesPerfil');
-    if(revision){
-      foto.src=urlFoto(user,revision);
-    }else{
-      foto.removeAttribute('src');
-    }
-    foto.hidden=!revision;iniciales.hidden=!!revision;
-    $('elegirFoto').textContent=revision?'Cambiar foto':'Añadir foto de perfil';
-    $('quitarFoto').hidden=!revision;
+    pintarAvatar($('fotoPerfil'),$('inicialesPerfil'),revision?urlFoto(user,revision):null);
   }
   $('fotoPerfil').addEventListener('error',function(){
     this.hidden=true;$('inicialesPerfil').hidden=false;
@@ -1391,30 +1511,209 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       URL.revokeObjectURL(ruta);
     }
   }
-  async function guardarFoto(archivo){
-    var id=user;
-    $('elegirFoto').disabled=true;$('quitarFoto').disabled=true;
-    $('estadoFoto').textContent=archivo?'Guardando foto…':'Quitando foto…';
-    try{
-      var jpeg=archivo?await prepararFoto(archivo):null;
-      if(user!==id)return;
-      var resultado=await api('profile-photo',{jpeg:jpeg});
-      if(user!==id)return;
-      mostrarFoto(resultado.photo_revision);
-      $('estadoFoto').textContent=archivo?'Foto de perfil guardada.':'Foto de perfil eliminada.';
-    }catch(error){
-      if(user===id)$('estadoFoto').textContent=error.message;
-    }finally{
-      $('elegirFoto').disabled=false;$('quitarFoto').disabled=false;
-    }
+  var dialogoPerfilAtleta=$('dialogoPerfilAtleta'),formPerfilAtleta=$('formPerfilAtleta'),editorPerfil=null;
+  var metadatosPerfil={full_name:'nombreCompletoPerfil',email:'correoPerfilEditor',phone:'telefonoPerfilEditor',
+    height:'estaturaPerfilEditor',birth_date:'nacimientoPerfilEditor',personal_objective:'metaPerfilEditor'};
+
+  function controlesPerfil(ocupado){
+    var pendiente=ocupado||!editorPerfil?.datos;
+    $('camposPerfilAtleta').disabled=pendiente;
+    ['guardarPerfilArriba','guardarPerfilAbajo','cambiarFotoPerfilEditor','quitarFotoPerfilEditor'].forEach(function(id){$(id).disabled=pendiente;});
+    $('volverPerfilAtleta').disabled=ocupado;
+    dialogoPerfilAtleta.querySelectorAll('[data-pestana-perfil]').forEach(function(boton){
+      boton.disabled=ocupado||(boton.dataset.pestanaPerfil==='rutina'&&!perfil?.dias.length);
+    });
   }
-  $('elegirFoto').onclick=function(){$('archivoFoto').click();};
-  $('archivoFoto').onchange=function(){
-    var archivo=this.files[0];
-    this.value='';
-    if(archivo)guardarFoto(archivo);
+  function pintarFotoEditor(estado){
+    var ruta=estado.jpeg===undefined?(estado.datos.photo_revision?urlFoto(user,estado.datos.photo_revision):null)
+      :estado.jpeg?'data:image/jpeg;base64,'+estado.jpeg:null;
+    pintarAvatar($('fotoPerfilEditor'),$('inicialesPerfilEditor'),ruta);
+    $('quitarFotoPerfilEditor').hidden=!ruta;
+  }
+  $('fotoPerfilEditor').onerror=function(){this.hidden=true;$('inicialesPerfilEditor').hidden=false;};
+  function mostrarErrorPerfil(mensaje,enfocar){
+    $('errorPerfilEditor').textContent=mensaje;
+    if(enfocar)$('errorPerfilEditor').focus();
+  }
+  function actualizarCabeceraPerfil(){
+    var nombre=$('nombreCompletoPerfil').value.trim()||editorPerfil.datos.full_name;
+    $('nombrePerfilEditor').textContent=nombre;
+    $('inicialesPerfilEditor').textContent=inicialesDePerfil(nombre);
+    $('objetivoPerfilEditor').textContent='Atleta · '+$('metaPerfilEditor').value;
+  }
+  function cargarCamposPerfil(estado){
+    var datos=estado.datos,objetivo=datos.personal_objective||datos.objective;
+    pintarFotoEditor(estado);
+    var usuario=$('usuarioPerfilEditor');
+    usuario.value=datos.username;
+    usuario.readOnly=!datos.username_available;
+    usuario.classList.toggle('con-arroba',!usuario.value.startsWith('@'));
+    $('arrobaPerfilEditor').hidden=usuario.value.startsWith('@');
+    $('candadoPerfilEditor').toggleAttribute('hidden',datos.username_available);
+    $('avisoUsuarioPerfil').querySelector('span').textContent=datos.username_available
+      ?'Puedes cambiar el usuario una sola vez. Te queda 1 cambio.'
+      :'Ya cambiaste tu usuario. Te quedan 0 cambios.';
+    $('metaPerfilEditor').replaceChildren(...Array.from(new Set([objetivo,datos.objective,'Recomposición corporal',
+      'Ganar masa muscular','Perder grasa','Ganar fuerza','Mejorar mi condición física']))
+      .map(function(meta){return new Option(meta,meta);}));
+    var valores={...datos,height:datos.height==null?'':String(datos.height).replace('.',','),personal_objective:objetivo};
+    estado.original={};
+    Object.entries(metadatosPerfil).forEach(function([campo,id]){
+      $(id).value=valores[campo]??'';
+      estado.original[campo]=$(id).value;
+    });
+    actualizarCabeceraPerfil();
+    $('pesoPerfilEditor').value=datos.weight==null?'':formatoKg.format(datos.weight);
+    $('nacimientoPerfilEditor').max=datos.today;
+    $('claveActualPerfil').type='password';
+    $('mostrarClavePerfil').setAttribute('aria-pressed','false');
+    $('mostrarClavePerfil').setAttribute('aria-label','Mostrar clave actual');
+    gestionarCamposClave(false);
+    $('cabeceraPerfilEditor').hidden=false;
+    formPerfilAtleta.hidden=false;
+  }
+  async function cargarPerfil(estado){
+    $('reintentarPerfilEditor').hidden=true;
+    $('estadoPerfilEditor').textContent='Cargando perfil…';
+    mostrarErrorPerfil('',false);
+    try{
+      var datos=await api('athlete-profile');
+      if(editorPerfil!==estado||!dialogoPerfilAtleta.open)return;
+      estado.datos=datos;
+      cargarCamposPerfil(estado);
+      $('estadoPerfilEditor').textContent='';
+    }catch(error){
+      if(editorPerfil!==estado||!dialogoPerfilAtleta.open)return;
+      $('estadoPerfilEditor').textContent='';
+      mostrarErrorPerfil(error.message||'No se pudo cargar el perfil.',false);
+      $('reintentarPerfilEditor').hidden=false;
+    }finally{if(editorPerfil===estado)controlesPerfil(false);}
+  }
+  $('editarPerfilAtleta').onclick=function(){
+    if(!user)return;
+    var estado={datos:null,ocupado:false};
+    editorPerfil=estado;
+    formPerfilAtleta.reset();
+    formPerfilAtleta.hidden=true;$('cabeceraPerfilEditor').hidden=true;
+    $('avisoPerfilAtleta').textContent='';
+    controlesPerfil(false);
+    dialogoPerfilAtleta.showModal();
+    dialogoPerfilAtleta.scrollTop=0;
+    cargarPerfil(estado);
   };
-  $('quitarFoto').onclick=function(){guardarFoto(null);};
+  $('reintentarPerfilEditor').onclick=function(){if(editorPerfil)cargarPerfil(editorPerfil);};
+  $('volverPerfilAtleta').onclick=function(){dialogoPerfilAtleta.close();};
+  dialogoPerfilAtleta.addEventListener('cancel',function(e){if(editorPerfil?.ocupado)e.preventDefault();});
+  dialogoPerfilAtleta.addEventListener('close',function(){
+    if(dialogoPerfilAtleta.open)return;
+    editorPerfil=null;
+    formPerfilAtleta.reset();
+    $('archivoFotoPerfilEditor').value='';
+    $('fotoPerfilEditor').removeAttribute('src');
+  });
+  $('cambiarFotoPerfilEditor').onclick=function(){$('archivoFotoPerfilEditor').click();};
+  $('archivoFotoPerfilEditor').onchange=async function(){
+    var archivo=this.files[0],estado=editorPerfil;
+    this.value='';
+    if(!archivo||!estado?.datos||estado.ocupado)return;
+    estado.ocupado=true;controlesPerfil(true);
+    mostrarErrorPerfil('',false);
+    $('estadoPerfilEditor').textContent='Preparando foto…';
+    try{
+      var jpeg=await prepararFoto(archivo);
+      if(editorPerfil!==estado||!dialogoPerfilAtleta.open)return;
+      estado.jpeg=jpeg;
+      pintarFotoEditor(estado);
+    }catch(error){
+      if(editorPerfil===estado)mostrarErrorPerfil(error.message,false);
+    }finally{
+      if(editorPerfil===estado){estado.ocupado=false;controlesPerfil(false);$('estadoPerfilEditor').textContent='';}
+    }
+  };
+  $('quitarFotoPerfilEditor').onclick=function(){
+    editorPerfil.jpeg=null;
+    pintarFotoEditor(editorPerfil);
+  };
+  function actualizarConfirmacionPerfil(){
+    var cambioUsuario=editorPerfil.datos.username_available&&$('usuarioPerfilEditor').value.trim()!==editorPerfil.datos.username;
+    var confirmar=cambioUsuario||!$('camposNuevaClavePerfil').hidden;
+    $('claveActualPerfil').required=confirmar;
+    $('ayudaClavePerfil').hidden=!confirmar;
+  }
+  function gestionarCamposClave(abierto){
+    $('camposNuevaClavePerfil').hidden=!abierto;
+    ['claveNuevaPerfil','repetirClavePerfil'].forEach(function(id){
+      $(id).disabled=!abierto;$(id).required=abierto;
+      if(!abierto)$(id).value='';
+    });
+    $('cambiarClavePerfil').setAttribute('aria-expanded',String(abierto));
+    $('cambiarClavePerfil').textContent=abierto?'Cancelar cambio de clave':'Cambiar clave →';
+    actualizarConfirmacionPerfil();
+  }
+  $('usuarioPerfilEditor').oninput=actualizarConfirmacionPerfil;
+  $('nombreCompletoPerfil').oninput=$('metaPerfilEditor').onchange=actualizarCabeceraPerfil;
+  $('cambiarClavePerfil').onclick=function(){
+    var abierto=$('camposNuevaClavePerfil').hidden;
+    gestionarCamposClave(abierto);
+    if(abierto)$('claveActualPerfil').focus();
+  };
+  $('mostrarClavePerfil').onclick=function(){
+    var clave=$('claveActualPerfil');
+    var visible=clave.type==='password';
+    clave.type=visible?'text':'password';
+    this.setAttribute('aria-pressed',String(visible));
+    this.setAttribute('aria-label',visible?'Ocultar clave actual':'Mostrar clave actual');
+  };
+  formPerfilAtleta.addEventListener('submit',async function(e){
+    e.preventDefault();
+    var estado=editorPerfil;
+    if(!estado?.datos||estado.ocupado)return;
+    mostrarErrorPerfil('',false);
+    var datos=estado.datos,cambios={};
+    Object.entries(metadatosPerfil).forEach(function([campo,id]){
+      var valor=$(id).value.trim();
+      if(valor!==estado.original[campo])cambios[campo]=campo==='personal_objective'&&valor===datos.objective?'':valor;
+    });
+    var usuario=$('usuarioPerfilEditor').value.trim();
+    if(datos.username_available&&usuario!==datos.username)cambios.username=usuario;
+    if(!$('camposNuevaClavePerfil').hidden){
+      cambios.newPassword=$('claveNuevaPerfil').value;
+      if(cambios.newPassword!==$('repetirClavePerfil').value){
+        mostrarErrorPerfil('Las claves nuevas no coinciden.',true);
+        return;
+      }
+    }
+    if(cambios.username||cambios.newPassword)cambios.currentPassword=$('claveActualPerfil').value;
+    if(estado.jpeg!==undefined)cambios.jpeg=estado.jpeg;
+    if(!Object.keys(cambios).length){dialogoPerfilAtleta.close();return;}
+    estado.ocupado=true;controlesPerfil(true);
+    $('estadoPerfilEditor').textContent='Guardando cambios…';
+    try{
+      var guardado=await api('athlete-profile',cambios);
+      if(editorPerfil!==estado||!dialogoPerfilAtleta.open)return;
+      mostrarNombrePerfil(guardado.full_name);
+      mostrarFoto(guardado.photo_revision);
+      $('avisoPerfilAtleta').textContent='Perfil actualizado.';
+      dialogoPerfilAtleta.close();
+    }catch(error){
+      if(editorPerfil===estado)mostrarErrorPerfil(error.message,true);
+    }finally{
+      if(editorPerfil===estado){estado.ocupado=false;controlesPerfil(false);$('estadoPerfilEditor').textContent='';}
+    }
+  });
+  dialogoPerfilAtleta.querySelector('nav').addEventListener('click',function(e){
+    var destino=e.target.closest('[data-pestana-perfil]')?.dataset.pestanaPerfil;
+    if(!destino||editorPerfil?.ocupado)return;
+    if(destino==='perfil'){dialogoPerfilAtleta.scrollTop=0;return;}
+    dialogoPerfilAtleta.close();
+    if(destino==='estadisticas')abrirEstadisticas(null);
+    if(destino==='rutina')$('verRutina').click();
+    if(destino==='horario'){
+      var horario=$('tituloHorarioAtleta');
+      horario.scrollIntoView({block:'start'});
+      horario.focus({preventScroll:true});
+    }
+  });
 
   var dialogoBienvenida=$('dialogoBienvenida'),usuarioInicial='',vistaPreviaBienvenida=null;
   var guardandoBienvenida=false;
@@ -1476,6 +1775,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       if(user!==id)return;
       var sesion=await api('onboarding',campos);
       if(user!==id)return;
+      mostrarNombrePerfil(sesion.full_name||sesion.profile.corto);
       mostrarFoto(sesion.photo_revision);
       dialogoBienvenida.close();
       $('zhola').focus();
@@ -1492,6 +1792,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('omitirBienvenida').onclick=function(){if(!guardandoBienvenida)guardarBienvenida(true);};
 
   function volverAlAcceso(){
+    if(dialogoPerfilAtleta.open)dialogoPerfilAtleta.close();
     if(dialogoEstadisticas.open)dialogoEstadisticas.close();
     if($('dialogoCarga').open)$('dialogoCarga').close();
     if(dialogoBienvenida.open)dialogoBienvenida.close();
@@ -1505,7 +1806,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('atletaAviso').replaceChildren();$('plantillaAviso').replaceChildren();
     $('mensajeAviso').value='';$('estadoEnvioAviso').textContent='';renderAvisoEntrenador();
     $('avisoEntrenador').textContent='';cargasEntrenamiento=null;
-    mostrarFoto(null);$('estadoFoto').textContent='';mostrarHorario([]);
+    mostrarFoto(null);$('avisoPerfilAtleta').textContent='';mostrarHorario([]);
     mostrarPagosAtleta({current:null,history:[]});
     document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];usuarioEntrenador='';
     idEntrenador='';rolEntrenador='';entrenadores=[];clavePush='';registroPush=null;dispositivoPush=null;
@@ -2991,17 +3292,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('nombreEstadisticas').textContent=datos.name;
     $('usuarioEstadisticas').textContent=datos.username?'@'+datos.username:'';
     $('objetivoEstadisticas').textContent=datos.objective;
-    $('inicialesEstadisticas').textContent=datos.name.trim().split(/\s+/).slice(0,2)
-      .map(function(parte){return Array.from(parte)[0]||'';}).join('').toUpperCase();
+    $('inicialesEstadisticas').textContent=inicialesDePerfil(datos.name);
     var foto=$('fotoEstadisticas');
-    if(datos.photo_revision){
-      foto.src=urlFoto(vistaEstadisticas.atleta?.id||user,datos.photo_revision);
-      foto.hidden=false;
-    }else{
-      foto.removeAttribute('src');
-      foto.hidden=true;
-    }
-    $('inicialesEstadisticas').hidden=!foto.hidden;
+    pintarAvatar(foto,$('inicialesEstadisticas'),datos.photo_revision?urlFoto(vistaEstadisticas.atleta?.id||user,datos.photo_revision):null);
     var pesos=datos.weights,ultimo=pesos.at(-1),anterior=pesos.at(-2);
     var pesaEstaSemana=ultimo?.date===datos.week;
     $('pendienteEstadisticas').hidden=pesaEstaSemana;

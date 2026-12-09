@@ -159,6 +159,10 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS athlete_onboarding (
         account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE
     )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS athlete_preferences (
+        account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+        birth_date TEXT, personal_objective TEXT, username_changed INTEGER NOT NULL DEFAULT 0
+    )""")
     db.execute("""CREATE INDEX IF NOT EXISTS athlete_payments_history
                   ON athlete_payments (account, paid_date DESC, id)""")
     db.execute("""CREATE TABLE IF NOT EXISTS notification_devices (
@@ -243,6 +247,26 @@ def numeric_measurement(value, minimum, maximum, optional=False):
 
 def measurement(value):
     return None if value is None else value / 100
+
+
+def student_contact(data, previous=None):
+    previous = previous or {"full_name": "", "email": "", "phone": "", "height": None}
+    fields = {}
+    for name, limit in (("full_name", 150), ("email", 254), ("phone", 40)):
+        value = data.get(name, previous[name])
+        if not isinstance(value, str) or len(value) > limit or any(ord(char) < 32 for char in value):
+            raise ValueError("Revisa el nombre, el correo y el teléfono.")
+        fields[name] = value.strip()
+    if not fields["full_name"]:
+        raise ValueError("Introduce el nombre completo.")
+    email = fields["email"]
+    if email and ("@" not in email or any(c.isspace() for c in email)):
+        raise ValueError("Introduce un correo electrónico válido.")
+    try:
+        fields["height"] = numeric_measurement(data.get("height", measurement(previous["height"])), 30, 300, optional=True)
+    except ValueError as error:
+        raise ValueError(f"Estatura en cm. {error}") from None
+    return fields
 
 
 def exercise_ids(day):
@@ -477,8 +501,9 @@ class Handler(BaseHTTPRequestHandler):
     def session_info(self, row):
         info = self.current(row)
         if row["role"] == "student":
-            photo = db.execute("SELECT revision FROM profile_photos WHERE account=?", (row["id"],)).fetchone()
-            info["photo_revision"] = photo["revision"] if photo else None
+            identity = self.athlete_identity(row["id"])
+            info["photo_revision"] = identity["revision"]
+            info["full_name"] = identity["full_name"] or info["profile"]["corto"]
             info["schedule"] = self.training_schedule(row["id"])["slots"]
             info["billing"] = self.billing_info(row["id"])
             completed = db.execute("SELECT 1 FROM athlete_onboarding WHERE account=?", (row["id"],)).fetchone()
@@ -567,6 +592,12 @@ class Handler(BaseHTTPRequestHandler):
             if not row or (row["role"] not in STAFF_ROLES and target != row["id"]):
                 return self.reply(403, {"error": "Tu cuenta no tiene acceso a esta foto."})
             return self.profile_photo(target)
+        if path == "/api/athlete-profile":
+            row, _ = self.account()
+            target = parse_qs(url.query).get("id", [""])[0]
+            if not row or row["role"] != "student" or target not in {"", row["id"]}:
+                return self.reply(403, {"error": "Tu cuenta no tiene acceso a este perfil."})
+            return self.reply(200, self.athlete_profile(row))
         if path == "/api/athlete-stats":
             row, _ = self.account()
             target = parse_qs(url.query).get("id", [""])[0]
@@ -657,6 +688,10 @@ class Handler(BaseHTTPRequestHandler):
             if not row or row["role"] != "student":
                 return self.reply(403, {"error": "Solo el atleta puede cambiar su foto de perfil."})
             return self.save_profile_photo(row["id"], data)
+        if path == "/api/athlete-profile":
+            if not row or row["role"] != "student" or data.get("id", row["id"]) != row["id"]:
+                return self.reply(403, {"error": "Solo puedes editar tu propio perfil."})
+            return self.save_athlete_profile(row["id"], digest, data)
         if path == "/api/training-load":
             if not row or row["role"] != "student":
                 return self.reply(403, {"error": "Solo el atleta puede registrar sus ejercicios."})
@@ -1020,6 +1055,114 @@ class Handler(BaseHTTPRequestHandler):
                 revision = None
         return self.reply(200, {"photo_revision": revision})
 
+    def athlete_identity(self, account):
+        return db.execute("""SELECT full_name, revision FROM accounts
+                             LEFT JOIN student_details ON student_details.account=accounts.id
+                             LEFT JOIN profile_photos ON profile_photos.account=accounts.id WHERE accounts.id=?""",
+                          (account,)).fetchone() or {"full_name": None, "revision": None}
+
+    def athlete_preferences(self, account):
+        row = db.execute("SELECT * FROM athlete_preferences WHERE account=?", (account,)).fetchone()
+        return row or {"birth_date": None, "personal_objective": None, "username_changed": 0}
+
+    def athlete_contact(self, account, profile):
+        return db.execute("SELECT full_name, email, phone, height FROM student_details WHERE account=?", (account,)).fetchone() or {
+            "full_name": profile["corto"], "email": "", "phone": "", "height": None}
+
+    def store_student_contact(self, account, fields):
+        db.execute("""INSERT INTO student_details (account, full_name, email, phone, height)
+                      VALUES (?,?,?,?,?) ON CONFLICT (account) DO UPDATE SET
+                      full_name=excluded.full_name, email=excluded.email,
+                      phone=excluded.phone, height=excluded.height""",
+                   (account, fields["full_name"], fields["email"], fields["phone"], fields["height"]))
+
+    def athlete_profile(self, athlete):
+        account = athlete["id"]
+        profile = json.loads(athlete["profile"])
+        contact = self.athlete_contact(account, profile)
+        preferences = self.athlete_preferences(account)
+        revision = self.athlete_identity(account)["revision"]
+        current_date = today().isoformat()
+        weight = db.execute("SELECT weight FROM body_weights WHERE account=? AND monday<=? ORDER BY monday DESC LIMIT 1",
+                            (account, current_date)).fetchone()
+        return {**dict(contact), "height": measurement(contact["height"]),
+                "username": athlete["username"], "username_available": not preferences["username_changed"],
+                "birth_date": preferences["birth_date"], "personal_objective": preferences["personal_objective"],
+                "objective": profile["objetivo"], "weight": measurement(weight["weight"]) if weight else None,
+                "photo_revision": revision, "today": current_date}
+
+    def verify_athlete_credentials(self, row, current_password):
+        if not isinstance(current_password, str) or not 1 <= len(current_password) <= 128:
+            return 400, {"error": "Introduce tu clave actual para confirmar el cambio."}
+        address = self.client_address[0]
+        if self.attempts_limited(address):
+            return 429, {"error": "Demasiados intentos. Espera un minuto."}
+        if not password_matches(current_password, row["verifier"]):
+            failed_logins[address].append(time.monotonic())
+            return 400, {"error": "La clave actual es incorrecta."}
+        return None
+
+    def save_athlete_profile(self, account, digest, data):
+        username = data.get("username")
+        new_password = data.get("newPassword", "")
+        current_password = data.get("currentPassword", "")
+        if "username" in data and (not isinstance(username, str) or not 1 <= len(username.strip()) <= 64
+                                   or any(ord(char) < 32 for char in username)):
+            return self.reply(400, {"error": "Introduce un usuario válido (hasta 64 caracteres)."})
+        if not isinstance(new_password, str) or (new_password and not 4 <= len(new_password) <= 128):
+            return self.reply(400, {"error": "La clave nueva debe tener entre 4 y 128 caracteres."})
+        try:
+            encoded = data.get("jpeg")
+            photo = self.photo_bytes(encoded) if encoded is not None else None
+            update_birth = "birth_date" in data
+            birth_date = data.get("birth_date")
+            if update_birth and birth_date not in (None, ""):
+                try:
+                    birth = date.fromisoformat(birth_date)
+                    if birth.isoformat() != birth_date or not date(1900, 1, 1) <= birth <= today():
+                        raise ValueError
+                except (TypeError, ValueError):
+                    raise ValueError("Introduce una fecha de nacimiento válida.") from None
+            update_goal = "personal_objective" in data
+            objective = routine_text(data["personal_objective"], 180) if update_goal else None
+            with db.transaction():
+                row = self.lock_account(account)
+                if not row or not self.account()[0]:
+                    return self.reply(403, {"error": "Tu sesión ya no está activa."})
+                preferences = self.athlete_preferences(account)
+                username = username.strip() if username is not None else row["username"]
+                changing_username = username != row["username"]
+                if changing_username and preferences["username_changed"]:
+                    return self.reply(409, {"error": "Ya utilizaste tu cambio de nombre de usuario."})
+                if changing_username or new_password:
+                    failure = self.verify_athlete_credentials(row, current_password)
+                    if failure:
+                        return self.reply(*failure)
+                if data.keys() & {"full_name", "email", "phone", "height"}:
+                    contact = student_contact(data, self.athlete_contact(account, json.loads(row["profile"])))
+                    self.store_student_contact(account, contact)
+                if update_birth or update_goal or changing_username:
+                    db.execute("""INSERT INTO athlete_preferences (account, birth_date, personal_objective, username_changed)
+                                  VALUES (?,?,?,?) ON CONFLICT (account) DO UPDATE SET birth_date=excluded.birth_date,
+                                  personal_objective=excluded.personal_objective, username_changed=excluded.username_changed""",
+                               (account, (birth_date or None) if update_birth else preferences["birth_date"],
+                                (objective or None) if update_goal else preferences["personal_objective"],
+                                int(changing_username or preferences["username_changed"])))
+                if changing_username or new_password:
+                    db.execute("UPDATE accounts SET username=?, secret=?, verifier=? WHERE id=?",
+                               (username, *credentials(new_password or current_password), account))
+                    db.execute("DELETE FROM sessions WHERE account=? AND token<>?", (account, digest))
+                if photo is not None:
+                    self.store_profile_photo(account, photo)
+                elif "jpeg" in data:
+                    db.execute("DELETE FROM profile_photos WHERE account=?", (account,))
+                row = db.execute("SELECT * FROM accounts WHERE id=?", (account,)).fetchone()
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+        except integrity_error:
+            return self.reply(409, {"error": "Ese usuario ya existe."})
+        return self.reply(200, self.athlete_profile(row))
+
     def complete_onboarding(self, account, digest, data):
         username = data.get("username")
         new_password = data.get("newPassword", "")
@@ -1041,18 +1184,19 @@ class Handler(BaseHTTPRequestHandler):
                 if db.execute("SELECT 1 FROM athlete_onboarding WHERE account=?", (account,)).fetchone():
                     return self.reply(200, self.session_info(row))
                 username = username.strip() if username is not None else row["username"]
-                if username != row["username"] or new_password:
-                    if not isinstance(current_password, str) or not 1 <= len(current_password) <= 128:
-                        return self.reply(400, {"error": "Introduce tu clave actual para confirmar el cambio."})
-                    address = self.client_address[0]
-                    if self.attempts_limited(address):
-                        return self.reply(429, {"error": "Demasiados intentos. Espera un minuto."})
-                    if not password_matches(current_password, row["verifier"]):
-                        failed_logins[address].append(time.monotonic())
-                        return self.reply(400, {"error": "La clave actual es incorrecta."})
+                changing_username = username != row["username"]
+                if changing_username and self.athlete_preferences(account)["username_changed"]:
+                    return self.reply(409, {"error": "Ya utilizaste tu cambio de nombre de usuario."})
+                if changing_username or new_password:
+                    failure = self.verify_athlete_credentials(row, current_password)
+                    if failure:
+                        return self.reply(*failure)
                     db.execute("UPDATE accounts SET username=?, secret=?, verifier=? WHERE id=?",
                                (username, *credentials(new_password or current_password), account))
                     db.execute("DELETE FROM sessions WHERE account=? AND token<>?", (account, digest))
+                if changing_username:
+                    db.execute("""INSERT INTO athlete_preferences (account, username_changed) VALUES (?,1)
+                                  ON CONFLICT (account) DO UPDATE SET username_changed=1""", (account,))
                 if photo is not None:
                     self.store_profile_photo(account, photo)
                 db.execute("INSERT INTO athlete_onboarding (account) VALUES (?)", (account,))
@@ -1383,10 +1527,7 @@ class Handler(BaseHTTPRequestHandler):
         profile = json.loads(athlete["profile"])
         current_date = today()
         iso_date = current_date.isoformat()
-        profile_display = db.execute("""SELECT student_details.full_name, profile_photos.revision
-                                        FROM accounts LEFT JOIN student_details ON student_details.account=accounts.id
-                                        LEFT JOIN profile_photos ON profile_photos.account=accounts.id WHERE accounts.id=?""",
-                                     (account,)).fetchone()
+        profile_display = self.athlete_identity(account)
         weights = db.execute("""SELECT monday, weight FROM body_weights WHERE account=? AND monday<=?
                                 ORDER BY monday DESC LIMIT 8""", (account, iso_date)).fetchall()
         dates = db.execute("""SELECT MIN(training_date) AS first_day, MAX(training_date) AS last_day
@@ -1422,26 +1563,14 @@ class Handler(BaseHTTPRequestHandler):
         account = data.get("id")
         if not self.student_row(account):
             return self.reply(404, {"error": "Atleta no encontrado."})
-        fields = {}
-        for name, limit in (("full_name", 150), ("email", 254), ("phone", 40)):
-            value = data.get(name, "")
-            if not isinstance(value, str) or len(value) > limit or any(ord(char) < 32 for char in value):
-                return self.reply(400, {"error": "Revisa el nombre, el correo y el teléfono."})
-            fields[name] = value.strip()
-        if not fields["full_name"]:
-            return self.reply(400, {"error": "Introduce el nombre completo."})
-        if fields["email"] and ("@" not in fields["email"] or any(c.isspace() for c in fields["email"])):
-            return self.reply(400, {"error": "Introduce un correo electrónico válido."})
         try:
-            height = numeric_measurement(data.get("height"), 30, 300, optional=True)
+            fields = student_contact(data)
         except ValueError as error:
-            return self.reply(400, {"error": f"Estatura en cm. {error}"})
+            return self.reply(400, {"error": str(error)})
         with db.transaction():
-            db.execute("""INSERT INTO student_details (account, full_name, email, phone, height)
-                          VALUES (?,?,?,?,?) ON CONFLICT (account) DO UPDATE SET
-                          full_name=excluded.full_name, email=excluded.email,
-                          phone=excluded.phone, height=excluded.height""",
-                       (account, fields["full_name"], fields["email"], fields["phone"], height))
+            if not self.lock_account(account):
+                return self.reply(404, {"error": "Atleta no encontrado."})
+            self.store_student_contact(account, fields)
         return self.reply(200, self.student_record(account))
 
     def save_body_weight(self, data):
