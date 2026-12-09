@@ -1,0 +1,177 @@
+#entrenador{
+  --coach-fondo:#f8fafc;--coach-tinta:#1e293b;--coach-muted:#526075;--coach-linea:#e5eaf1;
+  --coach-rojo:#d32f2f;--coach-rojo-hover:#a91f27;--coach-rojo-suave:#fff0f0;
+  --coach-dark:#0f172a;--coach-lado:212px;--coach-sombra:0 2px 6px #15233a07,0 12px 30px #15233a06;
+  background:var(--coach-fondo);color:var(--coach-tinta);font-size:.875rem;padding-top:0;
+}
+#entrenador[data-menu-compacto]{--coach-lado:76px}
+#entrenador button{touch-action:manipulation}
+#entrenador button:focus-visible,#entrenador summary:focus-visible,#entrenador input:focus-visible{
+  outline:2px solid #d53338;outline-offset:3px;
+}
+#entrenador :is(h2,h3)[tabindex="-1"]:focus{outline:none}
+.coach-sidebar{
+  position:fixed;inset:0 auto 0 0;z-index:6;width:var(--coach-lado);display:flex;flex-direction:column;
+  gap:1.55rem;background:var(--coach-dark);color:#bfcbdd;padding:calc(.98rem + env(safe-area-inset-top,0px)) .78rem calc(1rem + env(safe-area-inset-bottom,0px));
+  overflow:auto;scrollbar-width:thin;
+}
+.coach-brand{display:flex;gap:.65rem;align-items:center;padding:.3rem .5rem;min-height:48px;color:#fff;white-space:nowrap}
+.coach-brand>span{display:grid;place-items:center;flex:none;width:39px;height:39px;background:#d32f2f;border-radius:11px;box-shadow:0 3px 14px #f6404040}
+.coach-brand>span .ficha-icono{width:24px;height:24px;stroke-width:2}
+.coach-brand strong{font-size:1.17rem;font-weight:850;letter-spacing:-.03em}
+.coach-brand strong span{color:#ff7373;margin-left:.23rem}
+.coach-enlaces{display:grid;gap:.3rem}
+.coach-enlaces button,.coach-salir{
+  display:flex;align-items:center;gap:.7rem;min-height:45px;padding:.55rem .68rem;width:100%;border:1px solid transparent;
+  border-radius:8px;color:inherit;background:transparent;font:inherit;font-weight:650;line-height:1.25;text-align:left;cursor:pointer;
+}
+.coach-enlaces button:hover,.coach-salir:hover{color:#fff;background:#ffffff0b}
+.coach-enlaces button[aria-current]{background:#e53e3e22;color:#ffd9d9;border-color:#e2676739}
+.coach-enlaces button[aria-current] svg{color:#ff7575}
+.coach-enlaces button small{margin-left:auto;background:#ffffff15;border-radius:10px;padding:.19rem .42rem;font:inherit;font-size:.7rem}
+.coach-salir{margin-top:auto}
+.coach-sidebar .ficha-icono{width:19px;height:19px}
+.coach-topbar{
+  position:sticky;top:0;z-index:4;display:flex;justify-content:space-between;align-items:center;gap:.65rem;
+  min-height:calc(65px + env(safe-area-inset-top,0px));margin-left:var(--coach-lado);padding:env(safe-area-inset-top,0px) clamp(1rem,3vw,2.4rem) 0;
+  border-bottom:1px solid var(--coach-linea);background:#fff;
+}
+.coach-top-izquierda,.coach-top-derecha,.coach-ruta,.coach-identidad{display:flex;align-items:center;gap:.68rem;min-width:0}
+.coach-top-derecha{gap:.42rem}
+.coach-icon-button{
+  flex:none;display:grid;place-items:center;min-height:42px;width:42px;padding:0;border:1px solid var(--coach-linea);
+  border-radius:9px;color:#44536a;background:#fff;cursor:pointer;
+}
+.coach-icon-button:hover,.coach-icon-button[aria-current]{color:var(--coach-rojo);border-color:#f2c7c7;background:var(--coach-rojo-suave)}
+.coach-ruta{white-space:nowrap;color:var(--coach-muted);gap:.45rem;font-size:.81rem}
+.coach-ruta strong{color:var(--coach-tinta)}
+.coach-ruta svg{width:.9rem;height:.9rem}
+.coach-identidad{border-left:1px solid var(--coach-linea);margin-left:.35rem;padding-left:.8rem;gap:.53rem}
+.coach-identidad strong{display:block;color:var(--coach-tinta);font-size:.88rem;line-height:1.25;max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coach-identidad div>span{display:block;color:var(--coach-muted);font-size:.72rem}
+.coach-iniciales{display:grid;place-items:center;flex:none;width:37px;height:37px;border-radius:50%;background:#ffe5e6;color:#9e252a;font-size:.75rem;font-weight:850}
+#entrenador .panel-entrenador{max-width:none;margin:0 0 0 var(--coach-lado);padding:clamp(1.15rem,3vw,2.25rem) clamp(1rem,3vw,2.4rem) 3rem}
+#entrenador .panel-entrenador>section{padding:0;border:0;margin:0}
+#entrenador .panel-entrenador>#notificacionesEntrenador{padding:1rem;margin-top:1.2rem;border:1px solid var(--coach-linea);background:white}
+.coach-cabecera{display:flex;justify-content:space-between;align-items:flex-end;gap:.8rem;flex-wrap:wrap;margin-bottom:1.35rem}
+#entrenador .coach-cabecera h2,#entrenador .coach-cabecera h3{margin:0;color:var(--coach-tinta);font-stretch:normal;font-size:clamp(1.8rem,3.3vw,2.7rem);font-weight:850;line-height:1.05;letter-spacing:-.042em}
+.coach-cabecera p{margin:.48rem 0 0;color:var(--coach-muted);font-size:.91rem;line-height:1.36;max-width:none}
+.coach-fecha{display:inline-flex;align-items:center;gap:.42rem;padding:.54rem .63rem;background:#fff;border:1px solid var(--coach-linea);border-radius:8px;color:var(--coach-muted);font-size:.78rem;text-transform:capitalize;white-space:nowrap}
+.coach-fecha .ficha-icono{width:1rem;height:1rem;color:#596b83}
+.coach-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem;margin-bottom:1.6rem}
+.coach-kpi{
+  display:flex;gap:.65rem;align-items:flex-start;min-width:0;min-height:116px;padding:.95rem;background:#fff;
+  border:1px solid var(--coach-linea);border-radius:12px;box-shadow:var(--coach-sombra);
+}
+.coach-kpi>div{flex:1;min-width:0}
+.coach-kpi h3{font-size:.8rem;font-weight:750;font-stretch:normal;line-height:1.18;color:var(--coach-muted);margin:.04rem 0 .28rem}
+.coach-kpi strong{display:block;font-size:clamp(1.5rem,2.7vw,2.05rem);font-weight:850;line-height:1.05;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.coach-kpi p{font-size:.74rem;line-height:1.25;color:var(--coach-muted);margin:.35rem 0 0}
+.coach-kpi-icono{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none}
+.coach-rojo{color:#ad252a;background:#ffeaea}
+.coach-naranja{color:#98500a;background:#fff1df}
+.coach-kpi .coach-cifra-verde,.coach-kpi .coach-cifra-roja{width:fit-content;border:0;border-radius:6px;padding:.23rem .45rem;margin-top:.32rem;font-size:.7rem;font-weight:750;line-height:1.25}
+.coach-kpi .coach-cifra-verde{color:#17643e;background:#e7f6ec}
+.coach-kpi .coach-cifra-roja{color:#a1212a;background:#fff0f0;text-align:left;cursor:pointer}
+.coach-kpi-circulo{display:grid;place-items:center;width:47px;aspect-ratio:1;flex:none;border-radius:50%;background:conic-gradient(#d32f2f var(--coach-avance),#f8e5e5 0);margin:auto 0}
+.coach-kpi-circulo>span{display:grid;place-items:center;width:36px;aspect-ratio:1;border-radius:50%;background:#fff;color:#8f2d33;font-weight:850;font-size:.64rem;letter-spacing:-.035em}
+.coach-cabecera-atletas{margin:0 0 .75rem;align-items:center}
+.coach-cabecera-atletas>div{display:flex;gap:.54rem;align-items:center}
+.coach-cabecera-atletas h3,#entrenador .cabecera-panel h3{font-size:1.6rem;font-stretch:normal;letter-spacing:-.035em;color:var(--coach-tinta)}
+.coach-total-pastilla{color:#7d333a;background:#fbe9eb;border-radius:7px;padding:.16rem .49rem;font-size:.77rem;font-weight:800;font-variant-numeric:tabular-nums}
+#entrenador .coach-accion-principal{
+  display:inline-flex;align-items:center;justify-content:center;gap:.35rem;background:var(--coach-rojo);border:1px solid var(--coach-rojo);
+  box-shadow:0 2px 6px #a91f2733;color:#fff;min-height:42px;border-radius:9px;margin:0;padding:.48rem .7rem;font-size:.82rem;font-weight:800;line-height:1.2;cursor:pointer;
+}
+#entrenador .coach-accion-principal:hover{background:var(--coach-rojo-hover);border-color:var(--coach-rojo-hover)}
+.coach-accion-principal svg{width:1.05rem;height:1.05rem}
+.coach-controles-atletas{display:flex;gap:.64rem .8rem;align-items:center;flex-wrap:wrap;margin-bottom:.88rem}
+.coach-busqueda{position:relative;flex:1 1 270px;max-width:460px}
+.coach-busqueda .ficha-icono{position:absolute;left:.68rem;top:50%;transform:translateY(-50%);width:1.08rem;height:1.08rem;color:var(--coach-muted);pointer-events:none}
+.coach-busqueda input{width:100%;border:1px solid #dce3ed;border-radius:9px;background:#fff;color:var(--coach-tinta);font:inherit;font-size:.82rem;min-height:42px;padding:.46rem .6rem .46rem 2.19rem}
+.coach-busqueda input::placeholder{color:#627087}
+.coach-filtros{display:flex;gap:.38rem;flex-wrap:wrap}
+.coach-filtros button{
+  color:#46556b;background:#fff;border:1px solid #dce3ed;border-radius:20px;padding:.39rem .69rem;min-height:36px;
+  font:inherit;font-size:.76rem;font-weight:750;line-height:1.2;cursor:pointer;
+}
+.coach-filtros button:hover{border-color:#d97d7d;color:var(--coach-rojo-hover)}
+.coach-filtros button[aria-pressed="true"]{background:var(--coach-rojo);border-color:var(--coach-rojo);color:#fff}
+.coach-filtros button span{font-variant-numeric:tabular-nums}
+.coach-atletas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:.9rem}
+.coach-atleta{min-width:0;background:#fff;border:1px solid var(--coach-linea);border-radius:12px;box-shadow:var(--coach-sombra);overflow:hidden}
+.coach-atleta[data-pendiente]{border-color:#e6b2b7;box-shadow:inset 0 3px #d32f2f,var(--coach-sombra)}
+.coach-atleta-cuerpo{padding:.92rem .92rem .65rem}
+.coach-atleta-identidad{display:flex;align-items:center;gap:.65rem;margin-bottom:.61rem}
+.coach-atleta-foto{display:grid;place-items:center;flex:none;width:52px;height:52px;overflow:hidden;border:1px solid #f1d8da;border-radius:50%;background:#fff0f0;color:#9e252a;font-size:.9rem;font-weight:850}
+.coach-atleta-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.coach-atleta-identidad h4{margin:0;color:var(--coach-tinta);font-size:1rem;line-height:1.13;font-weight:850;overflow-wrap:anywhere;letter-spacing:-.02em}
+.coach-atleta-identidad p{margin:.19rem 0 0;color:var(--coach-muted);font-size:.75rem;line-height:1.16;overflow-wrap:anywhere}
+.coach-atleta-estados{display:flex;gap:.27rem .34rem;flex-wrap:wrap;min-height:24px;margin-bottom:.68rem}
+.coach-atleta-estados span{display:inline-flex;align-items:center;gap:.23rem;padding:.24rem .4rem;border-radius:6px;color:#982731;background:#fbe8eb;font-size:.66rem;font-weight:750;line-height:1.18;max-width:100%;overflow-wrap:anywhere}
+.coach-atleta-estados .coach-alerta{background:#fff1db;color:#79410b}
+.coach-atleta-estados .coach-en-regla{background:#e4f6eb;color:#166440}
+.coach-atleta-estados .coach-inactivo{background:#eaf0f6;color:#40516b}
+.coach-atleta-estados svg{width:.8rem;height:.8rem}
+.coach-atleta-metricas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.34rem;margin:0;padding:.6rem 0;border-block:1px solid #edf0f5;font-variant-numeric:tabular-nums}
+.coach-atleta-metricas>div{min-width:0}
+.coach-atleta-metricas dt{color:var(--coach-muted);font-size:.67rem;font-weight:700;line-height:1.15}
+.coach-atleta-metricas dd{margin:.18rem 0 0;color:var(--coach-tinta);font-size:.81rem;font-weight:850;line-height:1.24;overflow-wrap:anywhere}
+.coach-grafico{display:grid;align-content:space-between;min-height:60px;padding:.38rem 0 0;margin:0;color:var(--coach-muted);font-size:.68rem;font-weight:700}
+.coach-grafico svg{width:100%;height:32px;overflow:visible}
+.coach-grafico .trazo{fill:none;stroke:#d32f2f;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.coach-grafico .relleno{fill:#fff0f0}
+.coach-grafico .guia{stroke:#f2e7e7;vector-effect:non-scaling-stroke}
+.coach-atleta-acciones{display:flex;align-items:center;gap:.28rem;flex-wrap:wrap;padding:.55rem .8rem .35rem;border-top:1px solid #edf0f5}
+#entrenador .coach-atleta-acciones .btn,#entrenador .coach-atleta-mas .btn{min-height:36px;border:1px solid #dce4ef;border-radius:7px;background:#fff;color:#344963;font-size:.69rem;font-weight:750;line-height:1.15;padding:.42rem .5rem;margin:0;text-align:center}
+#entrenador .coach-atleta-acciones .btn:hover,#entrenador .coach-atleta-mas .btn:hover{border-color:#d7797d;color:var(--coach-rojo-hover)}
+#entrenador .coach-atleta-acciones .coach-primario{background:var(--coach-rojo);border-color:var(--coach-rojo);color:#fff}
+#entrenador .coach-atleta-acciones .coach-primario:hover{background:var(--coach-rojo-hover);color:#fff}
+.coach-atleta-mas{padding:0 .8rem .52rem;font-size:.82rem}
+.coach-atleta-mas>summary{min-height:36px;width:fit-content;display:flex;align-items:center;gap:.2rem;padding:.37rem .3rem;list-style:none;color:#40516b;cursor:pointer;font-size:.73rem;font-weight:800}
+.coach-atleta-mas>summary::-webkit-details-marker{display:none}
+.coach-atleta-mas>summary svg{width:.9rem;height:.9rem;transform:rotate(90deg)}
+.coach-atleta-mas[open]>summary svg{transform:rotate(-90deg)}
+.coach-atleta-mas p{margin:.28rem 0;color:var(--coach-muted);font-size:.8rem;overflow-wrap:anywhere}
+.coach-atleta-mas details{margin:.42rem 0}
+.coach-atleta-mas details summary{color:#46556b;cursor:pointer}
+.coach-atleta .insignia-impago{width:fit-content;background:#ffeced;color:#961a29;padding:.25rem .4rem;border-radius:6px}
+.coach-tabla{overflow:auto;background:white;border:1px solid var(--coach-linea);border-radius:12px;box-shadow:var(--coach-sombra)}
+.coach-tabla table{width:100%;border-collapse:collapse;font-size:.82rem}
+.coach-tabla th,.coach-tabla td{text-align:left;padding:.64rem .75rem;border-bottom:1px solid #edf0f5;min-width:6.5rem;font-variant-numeric:tabular-nums}
+.coach-tabla thead{background:#f1f5f9;color:#3e5069}
+.coach-tabla button{border:0;background:none;color:#a91f27;padding:0;min-height:32px;font:inherit;font-weight:750;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
+.coach-sombra-menu{display:none}
+@media(min-width:761px){
+  #entrenador[data-menu-compacto] .coach-brand>strong{display:none}
+  #entrenador[data-menu-compacto] :is(.coach-enlaces,.coach-salir) button span,
+  #entrenador[data-menu-compacto] .coach-salir span,#entrenador[data-menu-compacto] .coach-enlaces small{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+  }
+  #entrenador[data-menu-compacto] .coach-enlaces button,#entrenador[data-menu-compacto] .coach-salir{justify-content:center;padding-inline:.35rem}
+}
+@media(max-width:1100px){.coach-atletas{grid-template-columns:repeat(2,minmax(0,1fr))}.coach-kpi-circulo{display:none}}
+@media(max-width:930px){#entrenador{--coach-lado:174px}.coach-ruta>span,.coach-ruta>svg{display:none}.coach-kpi{padding:.7rem;gap:.4rem}.coach-kpi-icono{width:34px;height:34px}}
+@media(max-width:760px){
+  #entrenador,#entrenador[data-menu-compacto]{--coach-lado:0px}
+  #entrenador .coach-sidebar{width:min(235px,84vw);visibility:hidden;transform:translateX(-100%);z-index:8}
+  #entrenador[data-menu-abierto] .coach-sidebar{visibility:visible;transform:none}
+  #entrenador[data-menu-abierto] .coach-sombra-menu{position:fixed;inset:0;z-index:7;display:block;border:0;background:#16213288}
+  .coach-topbar{min-height:calc(60px + env(safe-area-inset-top,0px))}
+  .coach-topbar .coach-icon-button{width:37px;min-height:38px}
+  .coach-identidad{gap:.4rem;padding-left:.48rem;margin-left:.05rem}
+  .coach-identidad strong{max-width:11ch}
+}
+@media(max-width:560px){
+  .coach-atletas{grid-template-columns:1fr}
+  .coach-kpis{gap:.38rem;margin-bottom:1.15rem}
+  .coach-kpi{display:grid;min-height:105px;padding:.5rem;gap:.27rem}
+  .coach-kpi-icono{width:26px;height:26px;border-radius:7px}
+  .coach-kpi-icono svg{width:.9rem;height:.9rem}
+  .coach-kpi h3{font-size:.67rem}.coach-kpi p{font-size:.64rem}
+  .coach-kpi .coach-cifra-roja,.coach-kpi .coach-cifra-verde{font-size:.61rem;padding:.19rem .3rem}
+  .coach-fecha{padding:.26rem .44rem;font-size:.72rem}
+  .coach-topbar .coach-ajustes,.coach-topbar .coach-ruta{display:none}
+  .coach-filtros button{font-size:.72rem;padding:.32rem .56rem}
+  #entrenador .coach-atleta-acciones .btn,#entrenador .coach-atleta-mas .btn,.coach-atleta-mas>summary{min-height:42px}
+}

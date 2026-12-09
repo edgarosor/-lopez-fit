@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 from cryptography.fernet import Fernet
 from PIL import Image, ImageOps
 
-from athlete_stats import training_stats
+from athlete_stats import attendance_summary, training_stats, weekday, workout_progress
 
 ROOT = Path(__file__).resolve().parent
 DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -103,6 +103,10 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS student_details (
         account TEXT PRIMARY KEY, full_name TEXT NOT NULL, email TEXT NOT NULL,
         phone TEXT NOT NULL, height INTEGER
+    )""")
+    db.execute("""CREATE TABLE IF NOT EXISTS athlete_registrations (
+        account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+        registered_on TEXT NOT NULL
     )""")
     db.execute("""CREATE TABLE IF NOT EXISTS body_weights (
         account TEXT NOT NULL, monday TEXT NOT NULL, weight INTEGER NOT NULL,
@@ -510,6 +514,8 @@ class Handler(BaseHTTPRequestHandler):
             info["first_access"] = completed is None
         if row["role"] in {"student", "coach"}:
             info["push_public_key"] = PUSH_KEY if PUSH_CONFIGURED else None
+        if row["role"] in STAFF_ROLES:
+            info["display_name"] = self.staff_name(row)
         return info
 
     def students(self):
@@ -536,6 +542,70 @@ class Handler(BaseHTTPRequestHandler):
         ]
         return sorted(students, key=lambda student: (student["full_name"] or student["profile"]["corto"]).casefold())
 
+    def coach_dashboard(self):
+        current_date = today()
+        current = current_date.isoformat()
+        week = monday_for(current_date).isoformat()
+        start = (current_date - timedelta(days=29)).isoformat()
+        athletes = db.execute("""SELECT accounts.id, accounts.profile, slots, review_date, registered_on,
+                                        disabled_athletes.account AS disabled
+                                 FROM accounts
+                                 LEFT JOIN training_schedules ON training_schedules.account=accounts.id
+                                 LEFT JOIN athlete_tracking ON athlete_tracking.account=accounts.id
+                                 LEFT JOIN athlete_registrations ON athlete_registrations.account=accounts.id
+                                 LEFT JOIN disabled_athletes ON disabled_athletes.account=accounts.id
+                                 WHERE role='student'""").fetchall()
+        weights = defaultdict(list)
+        for row in db.execute("""SELECT account, monday, weight FROM (
+                                     SELECT account, monday, weight, ROW_NUMBER() OVER (PARTITION BY account ORDER BY monday DESC) AS position
+                                     FROM body_weights WHERE monday<=?
+                                 ) AS history WHERE position<=6 ORDER BY monday""", (current,)):
+            weights[row["account"]].append({"date": row["monday"], "kg": measurement(row["weight"])})
+
+        sessions = defaultdict(set)
+        first_days = {}
+        for row in db.execute("""SELECT account, MIN(training_date) AS first_day,
+                                         CASE WHEN training_date>=? THEN training_date ELSE NULL END AS training_day
+                                  FROM exercise_loads WHERE athlete_recorded=1 AND training_date<=?
+                                  GROUP BY account, training_day""", (start, current)):
+            account, first = row["account"], row["first_day"]
+            if row["training_day"]:
+                sessions[account].add(row["training_day"])
+            first_days[account] = min(first_days.get(account, first), first)
+
+        entries = defaultdict(list)
+        for row in db.execute("""SELECT account, exercise, weekday, all_sets FROM exercise_loads
+                                  WHERE athlete_recorded=1 AND training_date=?""", (current,)):
+            entries[row["account"]].append(row)
+        volume = {row["account"]: measurement(row["total"]) for row in db.execute(
+            """SELECT account, CAST(SUM(CAST(weight AS BIGINT) * repetitions) AS BIGINT) AS total FROM exercise_loads
+               WHERE athlete_recorded=1 AND training_date BETWEEN ? AND ?
+               AND weight IS NOT NULL AND repetitions IS NOT NULL GROUP BY account""", (week, current))}
+
+        completed, planned, summaries = set(), set(), {}
+        for athlete in athletes:
+            account = athlete["id"]
+            slots = json.loads(athlete["slots"]) if athlete["slots"] else []
+            profile = json.loads(athlete["profile"])
+            routine = {day["w"]: {"title": day["t"], "exercises": exercise_ids(day)} for day in profile["dias"]}
+            scheduled = {slot["weekday"] for slot in slots} or set(routine)
+            attendance = attendance_summary(current_date, first_days.get(account), sessions.get(account, set()), scheduled)
+            if athlete["disabled"] is None:
+                if weekday(current_date) in scheduled:
+                    planned.add(account)
+                if entries[account] and workout_progress(entries[account], routine)["percent"] == 100:
+                    completed.add(account)
+            review = athlete["review_date"]
+            history = weights[account]
+            summaries[account] = {"weights": history, "weekly_volume": volume.get(account),
+                                  "enabled": athlete["disabled"] is None,
+                                  "weekly_weight": history[-1]["kg"] if history and history[-1]["date"] == week else None,
+                                  "attendance": attendance["percent"], "review_pending": bool(review and review <= current)}
+        return {"today": current, "new_this_week": sum(bool(row["registered_on"] and week <= row["registered_on"] <= current)
+                                                      for row in athletes),
+                "planned_today": len(planned), "completed_today": len(completed),
+                "training_target": len(planned | completed), "athletes": summaries}
+
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
@@ -547,6 +617,11 @@ class Handler(BaseHTTPRequestHandler):
             if not row or row["role"] not in STAFF_ROLES:
                 return self.reply(403, {"error": "Acceso reservado al entrenador."})
             return self.reply(200, self.students())
+        if path == "/api/coach-dashboard":
+            row, _ = self.account()
+            if not row or row["role"] not in STAFF_ROLES:
+                return self.reply(403, {"error": "Acceso reservado al entrenador."})
+            return self.reply(200, self.coach_dashboard())
         if path == "/api/coaches":
             row, _ = self.account()
             if not row or row["role"] != "owner":
@@ -636,6 +711,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, self.student_history(account, offset))
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
+            "/coach.css": ("coach.css", "text/css; charset=utf-8"),
             "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
             "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
             **{f"/uniformes/{name}.webp": (f"uniformes/{name}.webp", "image/webp")
@@ -1767,8 +1843,10 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(409, {"error": "La cuenta cambió en otra sesión. Vuelve a abrir su ficha."})
                     db.execute("DELETE FROM sessions WHERE account=?", (account_id,))
                 else:
+                    new_id = uuid.uuid4().hex
                     db.execute("INSERT INTO accounts VALUES (?,?,?,?,?,?,?)",
-                               (uuid.uuid4().hex,username,*credentials(password),None,json.dumps(profile),"student"))
+                               (new_id,username,*credentials(password),None,json.dumps(profile),"student"))
+                    db.execute("INSERT INTO athlete_registrations VALUES (?,?)", (new_id, today().isoformat()))
         except integrity_error:
             return self.reply(409, {"error": "Ese usuario ya existe."})
         return self.reply(200, self.students())

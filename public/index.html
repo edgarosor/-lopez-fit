@@ -170,7 +170,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .ficha li+li{margin-top:.45rem}
 .ficha h3{margin-top:1rem}
 .ficha select{display:block;width:100%;padding:.65rem;font:inherit}
-.zbar-acciones,.acciones-editor{display:flex;flex-wrap:wrap;gap:.5rem}
+.acciones-editor{display:flex;flex-wrap:wrap;gap:.5rem}
 #dialogoCuenta,#dialogoRutina{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
 #dialogoRutina{width:min(94vw,720px)}
 .accion-editor{font-size:.875rem;padding:.4rem .7rem}
@@ -237,8 +237,6 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .controles-foto .btn{min-height:44px;margin-bottom:.3rem;border-radius:10px}
 .zhero .aviso-perfil{font-size:.87rem;margin:.5rem 0 0}
 .zhero .aviso-perfil:empty{display:none}
-.nombre-con-foto{display:inline-flex;align-items:center;vertical-align:middle;gap:.55rem}
-.nombre-con-foto img{border-radius:50%;object-fit:cover}
 .tarjeta-horario h3{margin:0}
 .tarjeta-horario #sinHorarioAtleta{margin:0}
 .horario-zona,.dlg .horario-zona{color:var(--muted);font-size:.875rem;margin:.5rem 0 .75rem}
@@ -256,14 +254,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 @media(max-width:390px){.horas-horario{grid-template-columns:1fr}}
 .panel-entrenador{max-width:1060px;padding:clamp(1.25rem,5vw,3rem) clamp(1rem,4vw,2rem) 4rem}
 .panel-entrenador h2{margin-bottom:1.15rem}
-.cuadros-panel,.cuadros-atletas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
-.cuadro-panel{position:relative;display:grid;align-content:center;gap:.45rem;min-height:145px;width:100%;padding:1.25rem 3rem 1.25rem 1.25rem;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:1rem;cursor:pointer}
-.cuadro-panel::after{content:"";position:absolute;inset:auto 1.25rem 1.35rem auto;width:.65rem;height:.65rem;border-top:2px solid currentColor;border-right:2px solid currentColor;transform:rotate(45deg)}
-.cuadro-panel:hover{border-color:var(--accent);box-shadow:0 .4rem 1.15rem #15151c13}
-.cuadro-panel strong{font-size:clamp(1.15rem,3vw,1.65rem);letter-spacing:-.02em;line-height:1.15}
-.cuadro-panel span{font-size:.875rem;line-height:1.35;color:var(--muted)}
-.cuadro-principal{background:var(--accent);border-color:var(--accent);color:#fff}
-.cuadro-principal span{color:#fff}
+.cuadros-atletas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
 .aviso-panel{min-height:0;margin:0 0 .85rem;color:#176733}
 .aviso-panel:empty{display:none}
 .cabecera-panel{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;margin-bottom:.75rem}
@@ -274,19 +265,15 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 #vistaPreviaAviso p{margin:.35rem 0 0;white-space:pre-wrap}
 .cuadros-atletas{align-items:start}
 .cuadros-atletas>.ficha{margin:0;min-width:0;overflow-wrap:anywhere}
-.tarjeta-atleta>summary{padding:.15rem 0;font-size:1.15rem}
-.tarjeta-atleta>p,.tarjeta-plan>p{margin:.5rem 0;font-size:.95rem}
-.tarjeta-atleta .btn.sm{margin-left:0;padding:.4rem .7rem;font-size:.875rem}
+.tarjeta-plan>p{margin:.5rem 0;font-size:.95rem}
 .tarjeta-plan>h4{margin:0;font-size:1.15rem}
-.busqueda-atletas{display:grid;gap:.3rem;max-width:24rem;margin:0 0 1rem;font-weight:600}
-.busqueda-atletas input,.dlg select{width:100%;font:inherit;padding:.6rem .75rem;border:2px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.dlg select{width:100%;font:inherit;padding:.6rem .75rem;border:2px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 .dlg .confirmar-rutina{display:flex;align-items:center;gap:.55rem;line-height:1.35}
 .dlg .confirmar-rutina input{width:auto;accent-color:var(--accent)}
 .mensaje-vacio{padding:1rem;background:var(--surface);border-radius:.7rem}
 #dialogoAtleta,#dialogoAsignarRutina{max-height:calc(100% - 2rem);max-height:calc(100dvh - 2rem);overflow:auto}
-@media(min-width:820px){.cuadros-panel,.cuadros-atletas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:820px){.cuadros-atletas{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.cuadros-atletas{grid-template-columns:1fr}}
-@media(max-width:390px){.cuadro-panel{padding:.95rem 1.35rem .95rem .8rem;min-height:124px}.cuadro-panel::after{right:.55rem;bottom:.85rem;width:.45rem;height:.45rem}}
 .aviso-pago{color:#7d101c;background:#fff0f1;border:2px solid #b71e32;border-left-width:7px;border-radius:.85rem;padding:1rem 1.15rem;margin:0 0 1rem}
 .aviso-pago h3{font-size:clamp(1.45rem,6vw,2.25rem);margin:0 0 .4rem}
 .aviso-pago p{margin:0}
@@ -304,7 +291,6 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .zona-eliminar p{margin:.55rem 0}
 .eliminar-atleta{margin-top:.65rem}
 .eliminar-atleta:disabled{opacity:.5;cursor:default}
-.insignia-cuenta{display:inline-block;font-size:.8rem;font-weight:700;background:#e6e8ed;padding:.1rem .5rem;border-radius:.45rem}
 .insignia-impago{color:#912031;font-weight:750}
 @media(max-width:430px){.pago-campos{grid-template-columns:1fr;gap:0}}
 .resumen-pagos{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
@@ -454,6 +440,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   .ficha-adherencia{grid-template-columns:72px minmax(0,1fr);gap:1rem}
 }
 </style>
+<link rel="stylesheet" href="./coach.css">
 </head>
 <body>
 <header class="top">
@@ -779,65 +766,80 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   </form>
 </dialog>
 <section id="entrenador" class="zona" hidden aria-labelledby="tituloEntrenador">
-  <div class="zbar">
-    <strong>López Fit</strong>
-    <div class="zbar-acciones">
-      <button class="btn ghost sm" id="volverPanel" type="button" hidden>Volver al panel</button>
-      <button class="btn ghost sm" id="salirEntrenador" type="button">Cerrar sesión</button>
+  <aside class="coach-sidebar" id="menuEntrenador">
+    <div class="coach-brand"><span><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-carga"/></svg></span><strong>López<span>Fit</span></strong></div>
+    <nav aria-label="Secciones del entrenador" class="coach-enlaces">
+      <button type="button" id="volverPanel" data-vista-entrenador="inicio"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-inicio"/></svg><span>Inicio</span></button>
+      <button type="button" id="verAtletas" data-vista-entrenador="atletas"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-atletas"/></svg><span>Atletas</span></button>
+      <button type="button" id="verRutinas" data-vista-entrenador="rutinas"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-lista"/></svg><span>Rutinas</span></button>
+      <button type="button" id="verPagosPendientes" data-vista-entrenador="pagos"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-pagos"/></svg><span>Pagos</span><small id="resumenCantidadPendientes" hidden></small></button>
+      <button type="button" id="verInformes" data-vista-entrenador="informes"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-informes"/></svg><span>Informes</span></button>
+      <button type="button" id="verEntrenadores" data-vista-entrenador="entrenadores" hidden><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-perfil"/></svg><span>Gestionar entrenadores</span></button>
+      <button type="button" id="miCuenta" aria-haspopup="dialog"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-ajustes"/></svg><span>Ajustes</span></button>
+    </nav>
+    <button class="coach-salir" type="button" id="salirEntrenador"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-salir"/></svg><span>Cerrar sesión</span></button>
+  </aside>
+  <button type="button" class="coach-sombra-menu" id="cerrarMenuEntrenador" aria-label="Cerrar menú" hidden></button>
+  <header class="coach-topbar">
+    <div class="coach-top-izquierda">
+      <button type="button" class="coach-icon-button" id="alternarMenuEntrenador" aria-controls="menuEntrenador" aria-label="Alternar menú"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-menu"/></svg></button>
+      <span class="coach-ruta"><span>Mi espacio</span><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-flecha"/></svg><strong id="rutaEntrenador">Resumen</strong></span>
     </div>
-  </div>
+    <div class="coach-top-derecha">
+      <button type="button" class="coach-icon-button" id="verAvisosEntrenador" data-vista-entrenador="avisos" aria-label="Enviar notificaciones" title="Enviar notificaciones"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-avisos"/></svg></button>
+      <button type="button" class="coach-icon-button coach-ajustes" id="ajustesEntrenador" aria-label="Ajustes de cuenta" title="Ajustes de cuenta"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-ajustes"/></svg></button>
+      <div class="coach-identidad"><span class="coach-iniciales" id="inicialesEntrenador" aria-hidden="true"></span><div><strong id="nombrePanelEntrenador"></strong><span id="rolPanelEntrenador"></span></div></div>
+    </div>
+  </header>
   <div class="panel-entrenador">
-    <h2 tabindex="-1" id="tituloEntrenador">Panel del entrenador</h2>
     <p id="avisoEntrenador" class="aviso-panel" role="status"></p>
-    <div class="cuadros-panel" id="inicioEntrenador">
-      <button class="cuadro-panel cuadro-principal" id="verAtletas" type="button" aria-controls="vistaAtletas">
-        <strong>Ver atletas</strong>
-        <span>Fichas, horarios y seguimiento</span>
-      </button>
-      <button class="cuadro-panel" id="nuevoAlumno" type="button" aria-haspopup="dialog">
-        <strong>Añadir atleta</strong>
-        <span>Crear su cuenta y elegir una rutina</span>
-      </button>
-      <button class="cuadro-panel" id="crearRutina" type="button" aria-haspopup="dialog">
-        <strong>Crear rutina nueva</strong>
-        <span>Diseñar un plan para reutilizar</span>
-      </button>
-      <button class="cuadro-panel" id="verRutinas" type="button" aria-controls="vistaRutinas">
-        <strong>Rutinas guardadas</strong>
-        <span>Editar planes y asignarlos a atletas</span>
-      </button>
-      <button class="cuadro-panel" id="verPagosPendientes" type="button" aria-controls="vistaPagos">
-        <strong>Pagos pendientes</strong>
-        <span id="resumenCantidadPendientes">Fechas e historial por atleta</span>
-      </button>
-      <button class="cuadro-panel" id="verAvisosEntrenador" type="button" aria-controls="vistaAvisosEntrenador">
-        <strong>Enviar notificaciones</strong>
-        <span>Avisos de pago, entrenamiento y mensajes personalizados</span>
-      </button>
-      <button class="cuadro-panel" id="verEntrenadores" type="button" aria-controls="vistaEntrenadores" hidden>
-        <strong>Gestionar entrenadores</strong>
-        <span>Cuentas, claves y acceso</span>
-      </button>
-      <button class="cuadro-panel" id="miCuenta" type="button" aria-haspopup="dialog">
-        <strong>Mi cuenta</strong>
-        <span>Cambiar usuario o clave</span>
-      </button>
+    <div id="inicioEntrenador">
+      <div class="coach-cabecera">
+        <div><h2 tabindex="-1" id="tituloEntrenador">Panel del entrenador</h2><p>Gestión de atletas y seguimiento de progreso en tiempo real</p></div>
+        <span class="coach-fecha" id="fechaPanelEntrenador" hidden><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-calendario"/></svg><time></time></span>
+      </div>
+      <div class="coach-kpis" aria-label="Resumen del equipo">
+        <article class="coach-kpi">
+          <span class="coach-kpi-icono coach-rojo"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-atletas"/></svg></span>
+          <div><h3>Total de atletas</h3><strong id="totalPanelAtletas"></strong><p id="altasPanelAtletas" class="coach-cifra-verde" hidden></p></div>
+        </article>
+        <article class="coach-kpi coach-kpi-entrenos">
+          <span class="coach-kpi-icono coach-naranja"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-fuego"/></svg></span>
+          <div><h3>Entrenamientos hoy</h3><strong id="totalPanelEntrenos">—</strong><p id="detallePanelEntrenos"></p></div>
+          <span id="circuloPanelEntrenos" class="coach-kpi-circulo" hidden><span></span></span>
+        </article>
+        <article class="coach-kpi">
+          <span class="coach-kpi-icono coach-rojo"><svg class="ficha-icono" aria-hidden="true"><use href="#ficha-icono-aviso"/></svg></span>
+          <div><h3>Pesajes pendientes</h3><strong id="totalPanelPesajes"></strong><button type="button" id="irPesajesPendientes" class="coach-cifra-roja" hidden>Ver revisiones <span aria-hidden="true">›</span></button><p id="sinPendientesPanel" hidden>Todos los pesajes al día</p></div>
+        </article>
+      </div>
     </div>
+    <section id="vistaAtletas" hidden aria-labelledby="tituloAtletas">
+      <div class="cabecera-panel coach-cabecera-atletas">
+        <div><h3 id="tituloAtletas" tabindex="-1">Atletas</h3><span id="cuentaAtletasEntrenador" class="coach-total-pastilla"></span></div>
+        <button class="btn coach-accion-principal" type="button" id="anadirDesdeAtletas" aria-haspopup="dialog"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-mas"/></svg>Añadir atleta</button>
+      </div>
+      <div class="coach-controles-atletas">
+        <label class="coach-busqueda" for="buscarAtleta"><svg class="ficha-icono" aria-hidden="true"><use href="#coach-icono-buscar"/></svg><input id="buscarAtleta" type="search" autocomplete="off" aria-label="Buscar atleta por nombre o usuario" placeholder="Buscar atleta por nombre o usuario…"></label>
+        <div class="coach-filtros" id="filtrosAtletas" role="group" aria-label="Filtrar atletas">
+          <button type="button" data-filtro-atletas="todos" aria-pressed="true">Todos <span></span></button>
+          <button type="button" data-filtro-atletas="activos" aria-pressed="false">Activos <span></span></button>
+          <button type="button" data-filtro-atletas="pendientes" aria-pressed="false">Revisiones pendientes <span></span></button>
+          <button type="button" data-filtro-atletas="inactivos" aria-pressed="false">Inactivos <span></span></button>
+        </div>
+      </div>
+      <p class="mensaje-vacio" id="sinAtletas" hidden></p>
+      <div class="coach-atletas" id="alumnos"></div>
+    </section>
     <section class="ficha tarjeta-horario" id="notificacionesEntrenador" hidden aria-labelledby="tituloNotificacionesEntrenador">
       <h3 id="tituloNotificacionesEntrenador">Notificaciones del administrador</h3>
       <p class="horario-zona" id="estadoNotificacionesEntrenador" role="status"></p>
       <button class="btn ghost accion-editor" type="button" id="activarNotificacionesEntrenador" hidden>Activar notificaciones</button>
     </section>
-    <section id="vistaAtletas" hidden aria-labelledby="tituloAtletas">
-      <div class="cabecera-panel">
-        <h3 id="tituloAtletas" tabindex="-1">Atletas</h3>
-        <button class="btn accion-editor" type="button" id="anadirDesdeAtletas">Añadir atleta</button>
-      </div>
-      <label class="busqueda-atletas" for="buscarAtleta">Buscar atleta
-        <input id="buscarAtleta" type="search" autocomplete="off" placeholder="Nombre o usuario">
-      </label>
-      <p class="mensaje-vacio" id="sinAtletas" hidden></p>
-      <div class="cuadros-atletas" id="alumnos"></div>
+    <section id="vistaInformes" hidden aria-labelledby="tituloInformes">
+      <div class="coach-cabecera"><div><h3 id="tituloInformes" tabindex="-1">Informes</h3><p>Consulta los últimos pesajes, las cargas de esta semana y la asistencia de cada atleta.</p></div></div>
+      <p class="mensaje-vacio" id="sinInformes" hidden>Todavía no hay atletas.</p>
+      <div class="coach-tabla" id="tableroInformes"><table aria-label="Seguimiento de atletas"><thead><tr><th scope="col">Atleta</th><th scope="col">Último peso</th><th scope="col">Cargas esta semana</th><th scope="col">Asistencia (30 días)</th><th scope="col">Seguimiento</th></tr></thead><tbody id="filasInformes"></tbody></table></div>
     </section>
     <section id="vistaRutinas" hidden aria-labelledby="tituloBiblioteca">
       <div class="cabecera-panel">
@@ -1181,6 +1183,18 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   <symbol id="ficha-icono-camara" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
   <symbol id="ficha-icono-candado" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
   <symbol id="ficha-icono-ojo" viewBox="0 0 24 24"><path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="coach-icono-inicio" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></symbol>
+  <symbol id="coach-icono-pagos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/></symbol>
+  <symbol id="coach-icono-informes" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15v-3m5 3V8m5 7V5"/></symbol>
+  <symbol id="coach-icono-ajustes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M9 3h6l.6 2.4 2 .9 2.2-1.1 3 5.2-1.8 1.6v2l1.8 1.6-3 5.2-2.2-1.1-2 .9-.6 2.4H9l-.6-2.4-2-.9-2.2 1.1-3-5.2 1.8-1.6v-2l-1.8-1.6 3-5.2 2.2 1.1 2-.9z" transform="translate(1.2 -1) scale(.9)"/></symbol>
+  <symbol id="coach-icono-avisos" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 6-2 7-2 9h16c0-2-2-3-2-9m-8 12a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="coach-icono-salir" viewBox="0 0 24 24"><path d="M12 4H4v16h8m-2-8h11m-4-4 4 4-4 4"/></symbol>
+  <symbol id="coach-icono-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="coach-icono-flecha" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="coach-icono-fuego" viewBox="0 0 24 24"><path d="M13 2c1 4-2 5-2 8l-3-2c-2 2-4 4-4 7a8 8 0 0 0 16 0c0-4-2-7-7-13zm-1 12c-1 2-3 3-3 5 0 1 .5 2 1.5 2.5"/></symbol>
+  <symbol id="coach-icono-buscar" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="coach-icono-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="coach-icono-bien" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
 </svg>
 <dialog id="dialogoPerfilAtleta" class="estadisticas perfil-editor" aria-labelledby="tituloPerfilAtleta">
   <header class="ficha-nav">
@@ -1445,9 +1459,13 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         session.role==='owner'?api('coaches'):[]]);
       $('tituloEntrenador').textContent=session.role==='owner'?'Panel del administrador':'Panel del entrenador';
       $('verEntrenadores').hidden=session.role!=='owner';
+      var nombre=session.display_name||session.username;
+      $('nombrePanelEntrenador').textContent=nombre;
+      $('inicialesEntrenador').textContent=inicialesDePerfil(nombre);
+      $('rolPanelEntrenador').textContent=session.role==='owner'?'Administrador':'Entrenador';
       $('entrenador').hidden=false;
       document.documentElement.style.overflow='hidden';
-      vistaPanel('inicio',true);renderPagosPendientes();
+      ajustarMenuEntrenador();mostrarListaEntrenador('inicio');renderPagosPendientes();
       if(session.role==='coach')preparacionPush=prepararNotificaciones(session);
       return;
     }
@@ -1810,6 +1828,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     mostrarPagosAtleta({current:null,history:[]});
     document.documentElement.style.overflow='';user=null;perfil=null;alumnos=[];usuarioEntrenador='';
     idEntrenador='';rolEntrenador='';entrenadores=[];clavePush='';registroPush=null;dispositivoPush=null;
+    solicitudDatosPanel++;datosPanelEntrenador=null;
+    $('filasInformes').replaceChildren();
     mostrarAcceso(true);
   }
   async function cerrarSesion(){
@@ -1830,114 +1850,287 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     return node;
   }
   function normalizarBusqueda(texto){return texto.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+  var planes=[],vistaEntrenador='inicio',filtroAtletas='todos',datosPanelEntrenador=null,solicitudDatosPanel=0;
+  var nombresPanel={inicio:'Resumen',atletas:'Atletas',rutinas:'Rutinas',pagos:'Pagos',informes:'Informes',
+    avisos:'Notificaciones',entrenadores:'Entrenadores'};
+  var fechaPanelFormato=new Intl.DateTimeFormat('es-ES',{weekday:'long',day:'numeric',month:'short'});
+  var formatoResumen=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2,useGrouping:'always'});
+  var pantallaMenu=matchMedia('(max-width:760px)');
+
+  function svgCoach(tag,atributos){
+    var nodo=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    Object.entries(atributos).forEach(function([nombre,valor]){nodo.setAttribute(nombre,valor);});
+    return nodo;
+  }
+  function iconoCoach(id){
+    var icono=svgCoach('svg',{class:'ficha-icono','aria-hidden':'true'});
+    icono.append(svgCoach('use',{href:'#'+id}));
+    return icono;
+  }
+  function datosTarjeta(alumno){return datosPanelEntrenador?.athletes[alumno.id]||{};}
+  function requiereRevision(alumno){return alumno.enabled&&(alumno.weekly_weight==null||datosTarjeta(alumno).review_pending);}
+  function volumenPanel(volumen){return volumen==null?'—':formatoResumen.format(volumen)+' kg/sem';}
+  function asistenciaPanel(asistencia){return asistencia==null?'—':asistencia+' %';}
+  function ultimoPesoPanel(alumno,datos){return alumno.weekly_weight??datos.weights?.at(-1)?.kg??null;}
+
+  function graficoTarjeta(pesos){
+    var figura=element('figure');figura.className='coach-grafico';
+    var texto=pesos.length>1?'Evolución del peso':pesos.length?'Primer pesaje registrado':'Sin historial de peso';
+    figura.append(element('figcaption',texto));
+    if(pesos.length<2)return figura;
+    var cifras=pesos.map(function(peso){return peso.kg;});
+    var min=Math.min(...cifras),max=Math.max(...cifras),rango=Math.max(max-min,.2);
+    var puntos=cifras.map(function(kg,i){return [2+i*236/(cifras.length-1),30-(kg-min)/rango*24];});
+    var curva='M '+puntos[0].join(' ');
+    puntos.slice(1).forEach(function(punto,index){
+      var anterior=puntos[index],medio=(punto[0]+anterior[0])/2;
+      curva+=' C '+[medio,anterior[1],medio,punto[1],...punto].join(' ');
+    });
+    var grafico=svgCoach('svg',{viewBox:'0 0 240 36',preserveAspectRatio:'none',role:'img',
+      'aria-label':'Últimos pesos: '+cifras.map(textoCarga).join(', ')});
+    grafico.append(svgCoach('line',{x1:0,x2:240,y1:34,y2:34,class:'guia'}),
+      svgCoach('path',{d:curva+' L 238 34 L 2 34 Z',class:'relleno'}),svgCoach('path',{d:curva,class:'trazo'}));
+    figura.append(grafico);
+    return figura;
+  }
+  function etiquetaCoach(texto,clase,idIcono){
+    var etiqueta=element('span');etiqueta.className=clase;
+    if(idIcono)etiqueta.append(iconoCoach(idIcono));
+    etiqueta.append(document.createTextNode(texto));
+    return etiqueta;
+  }
+  function tarjetaEntrenador(alumno,expandir){
+    var datos=datosTarjeta(alumno),pendiente=requiereRevision(alumno),nombre=nombreAlumno(alumno);
+    var tarjeta=element('article');tarjeta.className='coach-atleta tarjeta-atleta';tarjeta.dataset.atleta=alumno.id;
+    tarjeta.toggleAttribute('data-pendiente',pendiente);
+    var cuerpo=element('div');cuerpo.className='coach-atleta-cuerpo';
+    var identidad=element('div');identidad.className='coach-atleta-identidad';
+    var avatar=element('div');avatar.className='coach-atleta-foto';avatar.setAttribute('aria-hidden','true');
+    var iniciales=element('span',inicialesDePerfil(nombre)),foto=element('img');
+    foto.alt='';foto.width=52;foto.height=52;foto.loading='lazy';
+    foto.onerror=function(){foto.hidden=true;iniciales.hidden=false;};
+    pintarAvatar(foto,iniciales,alumno.photo_revision?urlFoto(alumno.id,alumno.photo_revision):null);
+    avatar.append(iniciales,foto);
+    var ficha=element('div');
+    ficha.append(element('h4',nombre),element('p',alumno.username
+      ? (alumno.username.startsWith('@')?'':'@')+alumno.username : 'Usuario sin asignar'));
+    identidad.append(avatar,ficha);
+    var estado=element('div');estado.className='coach-atleta-estados';
+    estado.append(etiquetaCoach(alumno.profile.objetivo,'',null));
+    if(!alumno.enabled)estado.append(etiquetaCoach('Inactivo','coach-inactivo',null));
+    else if(alumno.weekly_weight==null)estado.append(etiquetaCoach('Peso semanal pendiente','coach-alerta','ficha-icono-aviso'));
+    else if(datos.review_pending)estado.append(etiquetaCoach('Revisión pendiente','coach-alerta','ficha-icono-aviso'));
+    else estado.append(etiquetaCoach('Al día','coach-en-regla','coach-icono-bien'));
+    var metricas=element('dl');metricas.className='coach-atleta-metricas';
+    var peso=ultimoPesoPanel(alumno,datos);
+    [['Último peso',peso==null?'—':textoCarga(peso)],
+      ['Cargas',volumenPanel(datos.weekly_volume),'Peso por repeticiones registradas esta semana.'],
+      ['Asistencia',asistenciaPanel(datos.attendance),'Días programados con registro durante los últimos 30 días.']].forEach(function([titulo,valor,ayuda]){
+        var celda=element('div');celda.append(element('dt',titulo),element('dd',valor));metricas.append(celda);
+        if(ayuda)celda.title=ayuda;
+      });
+    cuerpo.append(identidad,estado,metricas,graficoTarjeta(datos.weights||[]));
+    function accion(texto,ejecutar){
+      var boton=botonEditor(texto,function(){ejecutar(alumno);});
+      boton.dataset.accionAtleta=texto;
+      boton.setAttribute('aria-haspopup','dialog');
+      return boton;
+    }
+    var acciones=element('div');acciones.className='coach-atleta-acciones';
+    var registrar=accion('Registrar pesos',abrirCargasEntrenador);registrar.classList.toggle('coach-primario',pendiente);
+    acciones.append(accion('Ficha y peso',verFicha),accion('Editar rutina',mostrarEditor),pendiente?registrar:accion('Historial de cargas',verHistorial));
+    var mas=element('details');mas.className='coach-atleta-mas';mas.open=expandir;
+    var resumen=element('summary','Ver más');resumen.append(iconoCoach('coach-icono-flecha'));resumen.dataset.accionAtleta='Ver más';
+    mas.append(resumen);
+    if(alumno.payment_pending){
+      var pago=element('p','Pago pendiente · '+fechaCorta(alumno.payment_due));
+      pago.className='insignia-impago';mas.append(pago);
+    }
+    var acceso=element('details');
+    acceso.append(element('summary','Ver clave'),element('p',alumno.password||'Pendiente de recuperar. Puedes asignar una nueva.'));
+    mas.append(acceso);
+    var secundarias=element('div');secundarias.className='acciones-editor';
+    secundarias.append(accion('Ver estadísticas',abrirEstadisticas),accion('Editar cuenta',editarAlumno),accion('Pagos',verPagos),
+      accion('Gestionar cuenta',gestionarAtleta),accion('Editar horario',editarHorario),
+      pendiente?accion('Historial de cargas',verHistorial):registrar);
+    mas.append(secundarias);
+    alumno.profile.dias.forEach(function(dia){
+      var bloque=element('details'),lista=element('ol');
+      bloque.append(element('summary',dia.n+' · '+dia.t),element('p',dia.s));
+      dia.e.forEach(function(ejercicio){
+        lista.append(element('li',ejercicio[0]+(ejercicio[1]?' ('+ejercicio[1]+')':'')+' · '+ejercicio[2]+' series · '+reps(ejercicio[3])+' · Descanso '+ejercicio[4]));
+      });
+      bloque.append(lista);
+      if(dia.calentamiento){
+        var video=element('a','Ver vídeo de calentamiento');
+        video.href=dia.calentamiento;video.target='_blank';video.rel='noopener noreferrer';bloque.append(video);
+      }
+      mas.append(bloque);
+    });
+    if(alumno.profile.cardio)mas.append(element('p','Cardio · '+alumno.profile.cardio));
+    tarjeta.append(cuerpo,acciones,mas);
+    return tarjeta;
+  }
   function renderAlumnos(abierto){
-    $('alumnos').replaceChildren();
-    var busqueda=normalizarBusqueda($('buscarAtleta').value.trim());
-    var encontrados=alumnos.filter(function(atleta){
+    var lista=$('alumnos'),enfoque=document.activeElement;
+    var focoAntes=lista.contains(enfoque)?{id:enfoque.closest('[data-atleta]').dataset.atleta,accion:enfoque.dataset.accionAtleta}:null;
+    var expandidos=new Set(Array.from(lista.querySelectorAll('.coach-atleta-mas[open]'),function(mas){return mas.closest('[data-atleta]').dataset.atleta;}));
+    if(abierto)expandidos.add(abierto);
+    var filtros={todos:alumnos,activos:alumnos.filter(function(a){return a.enabled;}),
+      pendientes:alumnos.filter(requiereRevision),inactivos:alumnos.filter(function(a){return !a.enabled;})};
+    $('filtrosAtletas').querySelectorAll('[data-filtro-atletas]').forEach(function(boton){
+      var opcion=boton.dataset.filtroAtletas;
+      boton.setAttribute('aria-pressed',String(opcion===filtroAtletas));
+      boton.querySelector('span').textContent='('+filtros[opcion].length+')';
+    });
+    $('cuentaAtletasEntrenador').textContent=alumnos.length;
+    var busqueda=normalizarBusqueda($('buscarAtleta').value.trim().replace(/^@/,''));
+    var encontrados=filtros[filtroAtletas].filter(function(atleta){
       return normalizarBusqueda(nombreAlumno(atleta)+' '+(atleta.username||'')).includes(busqueda);
     });
     $('sinAtletas').hidden=encontrados.length>0;
-    $('sinAtletas').textContent=busqueda?'No hay atletas que coincidan.':'Todavía no hay atletas.';
-    encontrados.forEach(function(alumno){
-      var ficha=element('details');
-      ficha.className='ficha tarjeta-atleta';
-      ficha.open=alumno.id===abierto;
-      var tituloFicha=element('summary');
-      var etiqueta=element('span');
-      etiqueta.className='nombre-con-foto';
-      if(alumno.photo_revision){
-        var miniatura=element('img');
-        miniatura.alt='';miniatura.width=32;miniatura.height=32;miniatura.loading='lazy';
-        miniatura.src=urlFoto(alumno.id,alumno.photo_revision);
-        miniatura.onerror=function(){miniatura.remove();};
-        etiqueta.append(miniatura);
-      }
-      etiqueta.append(document.createTextNode(nombreAlumno(alumno)));
-      if(!alumno.enabled){
-        var estado=element('span','Desactivada');
-        estado.className='insignia-cuenta';
-        etiqueta.append(estado);
-      }
-      tituloFicha.append(etiqueta);
-      ficha.append(tituloFicha);
-      ficha.append(element('p','Usuario: '+(alumno.username||'Pendiente de recuperar')));
-      if(alumno.payment_pending){
-        var pago=element('p','Pago pendiente · '+fechaCorta(alumno.payment_due));
-        pago.className='insignia-impago';
-        ficha.append(pago);
-      }
-      ficha.append(element('p',alumno.weekly_weight==null?'Peso de esta semana: pendiente'
-        :'Peso de esta semana: '+textoCarga(alumno.weekly_weight)));
-      var clave=element('details');
-      clave.append(element('summary','Ver clave'),element('p',alumno.password||'Pendiente de recuperar. Puedes asignar una nueva.'));
-      ficha.append(clave);
-      var editar=element('button','Editar cuenta');
-      editar.type='button';editar.className='btn ghost sm';
-      editar.onclick=function(){editarAlumno(alumno);};
-      var acciones=element('div');
-      acciones.className='acciones-editor';
-      var seguimiento=botonEditor('Ver estadísticas',function(){abrirEstadisticas(alumno);});
-      seguimiento.classList.remove('ghost');
-      seguimiento.setAttribute('aria-haspopup','dialog');
-      acciones.append(seguimiento,editar,
-        botonEditor('Ficha y peso',function(){verFicha(alumno);}),
-        botonEditor('Pagos',function(){verPagos(alumno);}),
-        botonEditor('Gestionar cuenta',function(){gestionarAtleta(alumno);}),
-        botonEditor('Editar horario',function(){editarHorario(alumno);}),
-        botonEditor('Editar rutina',function(){mostrarEditor(alumno);}),
-        botonEditor('Registrar pesos',function(){abrirCargasEntrenador(alumno);}),
-        botonEditor('Historial de cargas',function(){verHistorial(alumno);})
-      );
-      ficha.append(acciones);
-      ficha.append(element('h3',alumno.profile.objetivo));
-      alumno.profile.dias.forEach(function(d){
-        var dia=element('details');
-        dia.append(element('summary',d.n+' · '+d.t));
-        var lista=element('ol');
-        d.e.forEach(function(x){
-          lista.append(element('li',x[0]+(x[1]?' ('+x[1]+')':'')+' · '+x[2]+' series · '+reps(x[3])+' · Descanso '+x[4]));
-        });
-        dia.append(element('p',d.s),lista);
-        if(d.calentamiento){
-          var video=element('a','Ver vídeo de calentamiento');
-          video.href=d.calentamiento;video.target='_blank';video.rel='noopener noreferrer';
-          dia.append(video);
-        }
-        ficha.append(dia);
-      });
-      if(alumno.profile.cardio)ficha.append(element('p','Cardio · '+alumno.profile.cardio));
-      $('alumnos').append(ficha);
-    });
+    $('sinAtletas').textContent=alumnos.length?'No hay atletas que coincidan.':'Todavía no hay atletas.';
+    lista.replaceChildren(...encontrados.map(function(alumno){return tarjetaEntrenador(alumno,expandidos.has(alumno.id));}));
+    if(focoAntes?.accion){
+      var tarjeta=[...lista.children].find(function(item){return item.dataset.atleta===focoAntes.id;});
+      var destino=tarjeta&&[...tarjeta.querySelectorAll('[data-accion-atleta]')].find(function(item){return item.dataset.accionAtleta===focoAntes.accion;});
+      destino?.focus({preventScroll:true});
+    }
+    pintarResumenCoach();
   }
-  var planes=[];
+  function pintarResumenCoach(){
+    var datos=datosPanelEntrenador,pendientes=alumnos.filter(function(atleta){return atleta.enabled&&atleta.weekly_weight==null;}).length;
+    $('totalPanelAtletas').textContent=alumnos.length;
+    $('totalPanelPesajes').textContent=pendientes;
+    $('irPesajesPendientes').hidden=!pendientes;
+    $('sinPendientesPanel').textContent=alumnos.length?'Todos los pesajes al día':'Todavía no hay atletas';
+    $('sinPendientesPanel').hidden=Boolean(pendientes);
+    $('totalPanelEntrenos').textContent=datos?datos.completed_today:'—';
+    $('detallePanelEntrenos').textContent=datos?datos.planned_today?`${datos.completed_today===1?'Completado':'Completados'} · ${datos.planned_today} programados`:
+      (datos.completed_today?'Completados · sin horario para hoy':'Sin sesiones programadas'):'Cargando registro de hoy…';
+    $('altasPanelAtletas').hidden=!datos?.new_this_week;
+    $('altasPanelAtletas').textContent=datos?.new_this_week?'+'+datos.new_this_week+' esta semana':'';
+    $('fechaPanelEntrenador').hidden=!datos;
+    if(datos){
+      var fecha=$('fechaPanelEntrenador').querySelector('time');
+      fecha.dateTime=datos.today;fecha.textContent=fechaPanelFormato.format(fechaDeFicha(datos.today));
+    }
+    var proporcion=datos?.training_target?Math.round(100*datos.completed_today/datos.training_target):0;
+    $('circuloPanelEntrenos').hidden=!datos?.training_target;
+    $('circuloPanelEntrenos').style.setProperty('--coach-avance',proporcion+'%');
+    $('circuloPanelEntrenos').querySelector('span').textContent=proporcion+' %';
+  }
+  function pintarInformesCoach(){
+    $('sinInformes').hidden=alumnos.length>0;
+    $('tableroInformes').hidden=!alumnos.length;
+    $('filasInformes').replaceChildren(...alumnos.map(function(alumno){
+      var datos=datosTarjeta(alumno),peso=ultimoPesoPanel(alumno,datos),fila=element('tr');
+      [nombreAlumno(alumno),peso==null?'—':textoCarga(peso),volumenPanel(datos.weekly_volume),asistenciaPanel(datos.attendance)]
+        .forEach(function(valor){fila.append(element('td',valor));});
+      var celda=element('td'),boton=element('button','Ver estadísticas');boton.type='button';
+      boton.onclick=function(){abrirEstadisticas(alumno);};celda.append(boton);fila.append(celda);
+      return fila;
+    }));
+  }
+  async function actualizarDatosPanel(){
+    if(!idEntrenador)return;
+    var solicitud=++solicitudDatosPanel;
+    try{
+      var datos=await api('coach-dashboard');
+      if(solicitud!==solicitudDatosPanel||!idEntrenador)return;
+      if(Object.keys(datos.athletes).length!==alumnos.length||alumnos.some(function(a){return !datos.athletes[a.id];})){
+        var equipo=await api('students');
+        if(solicitud!==solicitudDatosPanel||!idEntrenador)return;
+        alumnos=equipo;
+        renderPagosPendientes();
+      }
+      alumnos.forEach(function(atleta){
+        var resumen=datos.athletes[atleta.id];
+        if(resumen){atleta.enabled=resumen.enabled;atleta.weekly_weight=resumen.weekly_weight;}
+      });
+      datosPanelEntrenador=datos;
+      if(vistaEntrenador==='informes')pintarInformesCoach();
+      if(vistaEntrenador==='inicio'||vistaEntrenador==='atletas')renderAlumnos();
+    }catch(error){
+      if(solicitud!==solicitudDatosPanel||!idEntrenador||datosPanelEntrenador)return;
+      $('detallePanelEntrenos').textContent='El registro de hoy no está disponible.';
+    }
+  }
+  function cerrarMenuEntrenador(enfocar){
+    $('entrenador').removeAttribute('data-menu-abierto');
+    $('cerrarMenuEntrenador').hidden=true;
+    if(pantallaMenu.matches)$('alternarMenuEntrenador').setAttribute('aria-expanded','false');
+    if(enfocar)$('alternarMenuEntrenador').focus();
+  }
   function vistaPanel(vista,enfocar){
+    vistaEntrenador=vista;
     $('inicioEntrenador').hidden=vista!=='inicio';
-    $('vistaAtletas').hidden=vista!=='atletas';
+    $('vistaAtletas').hidden=vista!=='inicio'&&vista!=='atletas';
     $('vistaRutinas').hidden=vista!=='rutinas';
     $('vistaPagos').hidden=vista!=='pagos';
+    $('vistaInformes').hidden=vista!=='informes';
     $('vistaAvisosEntrenador').hidden=vista!=='avisos';
     $('vistaEntrenadores').hidden=vista!=='entrenadores';
     $('notificacionesEntrenador').hidden=vista!=='inicio'||rolEntrenador!=='coach'||!clavePush;
-    $('volverPanel').hidden=vista==='inicio';
+    $('rutaEntrenador').textContent=nombresPanel[vista];
+    $('entrenador').querySelectorAll('[data-vista-entrenador]').forEach(function(boton){
+      if(boton.dataset.vistaEntrenador===vista)boton.setAttribute('aria-current','page');
+      else boton.removeAttribute('aria-current');
+    });
+    cerrarMenuEntrenador(false);
     $('entrenador').scrollTop=0;
     if(enfocar)$({inicio:'tituloEntrenador',atletas:'tituloAtletas',rutinas:'tituloBiblioteca',pagos:'tituloPendientes',
-      avisos:'tituloAvisosEntrenador',entrenadores:'tituloEntrenadores'}[vista]).focus();
+      informes:'tituloInformes',avisos:'tituloAvisosEntrenador',entrenadores:'tituloEntrenadores'}[vista]).focus();
   }
-  $('volverPanel').onclick=function(){vistaPanel('inicio',true);};
-  $('verAtletas').onclick=function(){
-    $('buscarAtleta').value='';
-    renderAlumnos();
-    vistaPanel('atletas',true);
+  $('alternarMenuEntrenador').onclick=function(){
+    var panel=$('entrenador');
+    if(pantallaMenu.matches){
+      var abierto=panel.toggleAttribute('data-menu-abierto');
+      $('cerrarMenuEntrenador').hidden=!abierto;
+      this.setAttribute('aria-expanded',String(abierto));
+      if(abierto)$('volverPanel').focus();
+    }else{
+      this.setAttribute('aria-expanded',String(!panel.toggleAttribute('data-menu-compacto')));
+    }
   };
+  $('cerrarMenuEntrenador').onclick=function(){cerrarMenuEntrenador(true);};
+  $('entrenador').addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&this.hasAttribute('data-menu-abierto')){e.preventDefault();cerrarMenuEntrenador(true);}
+  });
+  function ajustarMenuEntrenador(){
+    cerrarMenuEntrenador(false);
+    $('alternarMenuEntrenador').setAttribute('aria-expanded',String(!pantallaMenu.matches&&!$('entrenador').hasAttribute('data-menu-compacto')));
+  }
+  pantallaMenu.addEventListener('change',ajustarMenuEntrenador);
+  function mostrarListaEntrenador(vista){
+    filtroAtletas='todos';$('buscarAtleta').value='';
+    vistaPanel(vista,true);renderAlumnos();actualizarDatosPanel();
+  }
+  $('volverPanel').onclick=function(){mostrarListaEntrenador('inicio');};
+  $('verAtletas').onclick=function(){mostrarListaEntrenador('atletas');};
   $('buscarAtleta').oninput=function(){renderAlumnos();};
+  $('filtrosAtletas').onclick=function(e){
+    var boton=e.target.closest('[data-filtro-atletas]');
+    if(boton){filtroAtletas=boton.dataset.filtroAtletas;renderAlumnos();}
+  };
+  $('irPesajesPendientes').onclick=function(){
+    filtroAtletas='pendientes';$('buscarAtleta').value='';vistaPanel('atletas',true);renderAlumnos();
+  };
   $('verRutinas').onclick=function(){renderPlanes();vistaPanel('rutinas',true);};
-  $('crearRutina').onclick=$('crearDesdeRutinas').onclick=function(){editarPlan(null);};
+  $('crearDesdeRutinas').onclick=function(){editarPlan(null);};
+  $('verInformes').onclick=function(){vistaPanel('informes',true);pintarInformesCoach();actualizarDatosPanel();};
+  $('ajustesEntrenador').onclick=function(){$('miCuenta').click();};
+  function refrescarPanelVisible(){
+    if(!document.hidden&&!$('entrenador').hidden&&['inicio','atletas','informes'].includes(vistaEntrenador))actualizarDatosPanel();
+  }
+  document.addEventListener('visibilitychange',refrescarPanelVisible);
+  setInterval(refrescarPanelVisible,30000);
 
   function renderPagosPendientes(){
     var pendientes=alumnos.filter(function(atleta){return atleta.payment_pending;}).length;
-    $('resumenCantidadPendientes').textContent=pendientes
-      ?pendientes+(pendientes===1?' pago pendiente':' pagos pendientes')
-      :'Fechas e historial por atleta';
+    $('resumenCantidadPendientes').textContent=pendientes;
+    $('resumenCantidadPendientes').hidden=!pendientes;
+    $('verPagosPendientes').setAttribute('aria-label',pendientes?'Pagos ('+pendientes+' pendientes)':'Pagos');
     if($('vistaPagos').hidden)return;
     $('sinAtletasParaPagos').hidden=alumnos.length>0;
     var lista=$('atletasParaPagos');
@@ -2229,6 +2422,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     });
   });
   $('miCuenta').onclick=function(){
+    cerrarMenuEntrenador(false);
     $('formCuenta').reset();
     $('usuarioEntrenador').value=usuarioEntrenador;
     $('estadoCuenta').textContent='';
@@ -2381,6 +2575,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       alumno.weekly_weight=datos.weights.find(function(peso){return peso.monday===datos.week;})?.kg??null;
       renderAlumnos(alumno.id);
       $('avisoFicha').textContent='Peso semanal guardado.';
+      actualizarDatosPanel();
     });
   });
   function rellenarSeguimiento(tracking){
@@ -2393,6 +2588,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       'estadoSeguimientoAtleta',function(datos){
         rellenarSeguimiento(datos.tracking);
         $('estadoSeguimientoAtleta').textContent='Meta y revisión guardadas.';
+        actualizarDatosPanel();
       });
   });
 
@@ -2712,6 +2908,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       renderAlumnos(eliminado?null:atleta.id);
       renderPlanes();renderPagosPendientes();
       $('avisoEntrenador').textContent=mensaje;
+      actualizarDatosPanel();
     }catch(error){$('errorAccesoAtleta').textContent=error.message;}
     finally{
       gestionandoAtleta=false;
@@ -3074,7 +3271,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       :($('plantilla').value==='nueva'?'Continuar a la rutina':'Guardar atleta');
   }
   $('plantilla').onchange=actualizarBotonAlta;
-  $('nuevoAlumno').onclick=$('anadirDesdeAtletas').onclick=function(){editarAlumno(null);};
+  $('anadirDesdeAtletas').onclick=function(){editarAlumno(null);};
   $('cancelarAlumno').onclick=function(){dialogoAtleta.close();};
   dialogoAtleta.addEventListener('close',function(){
     if(!altaPendiente&&!dialogoAtleta.open){$('formAlumno').reset();borradorAlta=null;}
@@ -3083,9 +3280,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function mostrarCuentaGuardada(datos,mensaje){
     var atleta=alumnos.find(function(a){return a.username===datos.username;});
     $('buscarAtleta').value='';
+    filtroAtletas='todos';
     renderAlumnos(atleta?.id);
     vistaPanel('atletas',true);renderPagosPendientes();
     $('avisoEntrenador').textContent=mensaje;
+    actualizarDatosPanel();
   }
   $('formAlumno').addEventListener('submit',async function(e){
     e.preventDefault();
@@ -3438,7 +3637,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('misEstadisticas').onclick=function(){abrirEstadisticas(null);};
   $('reintentarEstadisticas').onclick=function(){if(vistaEstadisticas)cargarEstadisticas(vistaEstadisticas);};
   $('volverEstadisticas').onclick=$('irAtletasEstadisticas').onclick=function(){dialogoEstadisticas.close();};
-  $('irPanelEstadisticas').onclick=function(){dialogoEstadisticas.close();vistaPanel('inicio',true);};
+  $('irPanelEstadisticas').onclick=function(){dialogoEstadisticas.close();mostrarListaEntrenador('inicio');};
   $('irRutinasEstadisticas').onclick=function(){dialogoEstadisticas.close();$('verRutinas').click();};
   dialogoEstadisticas.addEventListener('click',function(e){
     var accion=e.target.closest('[data-accion-estadistica]')?.dataset.accionEstadistica;

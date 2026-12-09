@@ -51,6 +51,21 @@ def strength_progress(loads, start):
     return {"kind": kind, "lifts": comparisons[:3]}
 
 
+def attendance_summary(day, first_day, session_dates, scheduled):
+    attendance = {"days": 0, "recorded": 0, "percent": None}
+    if first_day and scheduled:
+        start = max(day - timedelta(days=29), date.fromisoformat(first_day))
+        for offset in range((day - start).days + 1):
+            current = start + timedelta(days=offset)
+            registered = current.isoformat() in session_dates
+            if weekday(current) in scheduled and (current < day or registered):
+                attendance["days"] += 1
+                attendance["recorded"] += registered
+        if attendance["days"]:
+            attendance["percent"] = round(100 * attendance["recorded"] / attendance["days"])
+    return attendance
+
+
 def training_stats(day, first_day, loads, slots, routine):
     sessions = defaultdict(list)
     for row in loads:
@@ -58,17 +73,7 @@ def training_stats(day, first_day, loads, slots, routine):
             sessions[row["training_date"]].append(row)
 
     scheduled = {slot["weekday"] for slot in slots} or set(routine)
-    attendance = {"days": 0, "recorded": 0, "percent": None}
-    if first_day and scheduled:
-        start = max(day - timedelta(days=29), date.fromisoformat(first_day))
-        for offset in range((day - start).days + 1):
-            current = start + timedelta(days=offset)
-            registered = current.isoformat() in sessions
-            if weekday(current) in scheduled and (current < day or registered):
-                attendance["days"] += 1
-                attendance["recorded"] += registered
-        if attendance["days"]:
-            attendance["percent"] = round(100 * attendance["recorded"] / attendance["days"])
+    attendance = attendance_summary(day, first_day, sessions, scheduled)
 
     last_training = None
     if sessions:
