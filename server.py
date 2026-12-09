@@ -109,21 +109,16 @@ with db.transaction():
     db.execute("""CREATE TABLE IF NOT EXISTS exercise_loads (
         account TEXT NOT NULL, exercise TEXT NOT NULL, training_date TEXT NOT NULL,
         name TEXT NOT NULL, weekday INTEGER NOT NULL, weight INTEGER, all_sets INTEGER, rating TEXT,
-        repetitions INTEGER,
+        repetitions INTEGER, repetitions_by_set TEXT, coach_weight INTEGER, athlete_recorded INTEGER NOT NULL DEFAULT 1,
         PRIMARY KEY (account, exercise, training_date)
     )""")
-    if DATABASE_URL:
-        db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS all_sets INTEGER")
-        db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS rating TEXT")
-        db.execute("ALTER TABLE exercise_loads ADD COLUMN IF NOT EXISTS repetitions INTEGER")
-    else:
-        exercise_columns = {column["name"] for column in db.execute("PRAGMA table_info(exercise_loads)")}
-        if "all_sets" not in exercise_columns:
-            db.execute("ALTER TABLE exercise_loads ADD COLUMN all_sets INTEGER")
-        if "rating" not in exercise_columns:
-            db.execute("ALTER TABLE exercise_loads ADD COLUMN rating TEXT")
-        if "repetitions" not in exercise_columns:
-            db.execute("ALTER TABLE exercise_loads ADD COLUMN repetitions INTEGER")
+    load_columns = {} if DATABASE_URL else {column["name"] for column in db.execute("PRAGMA table_info(exercise_loads)")}
+    for column, definition in (("all_sets", "INTEGER"), ("rating", "TEXT"), ("repetitions", "INTEGER"),
+                               ("repetitions_by_set", "TEXT"), ("coach_weight", "INTEGER"),
+                               ("athlete_recorded", "INTEGER NOT NULL DEFAULT 1")):
+        if column not in load_columns:
+            condition = "IF NOT EXISTS " if DATABASE_URL else ""
+            db.execute(f"ALTER TABLE exercise_loads ADD COLUMN {condition}{column} {definition}")
     db.execute("""CREATE INDEX IF NOT EXISTS exercise_loads_history
                   ON exercise_loads (account, training_date DESC, exercise)""")
     db.execute(f"""CREATE TABLE IF NOT EXISTS profile_photos (
@@ -246,6 +241,24 @@ def measurement(value):
 
 def exercise_ids(day):
     return day.get("idsEjercicios") or [f"inicial-{day['w']}-{index}" for index in range(len(day["e"]))]
+
+
+def coach_training_date(value):
+    try:
+        day = date.fromisoformat(value)
+        if day.isoformat() == value and day <= today():
+            return value
+    except (TypeError, ValueError):
+        pass
+    raise ValueError("Elige la fecha de hoy o un día anterior.")
+
+
+def load_details(row):
+    per_set = row["repetitions_by_set"]
+    return {"all_sets": None if row["all_sets"] is None else bool(row["all_sets"]),
+            "rating": row["rating"], "repetitions": row["repetitions"],
+            "repetitions_by_set": json.loads(per_set) if per_set else None,
+            "athlete_recorded": bool(row["athlete_recorded"])}
 
 
 def update_routine(profile, data):
@@ -548,7 +561,7 @@ class Handler(BaseHTTPRequestHandler):
             if not row or (row["role"] not in STAFF_ROLES and target != row["id"]):
                 return self.reply(403, {"error": "Tu cuenta no tiene acceso a esta foto."})
             return self.profile_photo(target)
-        if path in {"/api/student-record", "/api/student-history", "/api/training-loads"}:
+        if path in {"/api/student-record", "/api/student-history", "/api/training-loads", "/api/coach-training-loads"}:
             row, _ = self.account()
             allowed_roles = {"student"} if path == "/api/training-loads" else STAFF_ROLES
             if not row or row["role"] not in allowed_roles:
@@ -557,10 +570,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, self.training_loads(row))
             query = parse_qs(url.query)
             account = query.get("id", [""])[0]
-            if not self.student_row(account):
+            student = self.student_row(account)
+            if not student:
                 return self.reply(404, {"error": "Atleta no encontrado."})
             if path == "/api/student-record":
                 return self.reply(200, self.student_record(account))
+            if path == "/api/coach-training-loads":
+                try:
+                    day = coach_training_date(query.get("date", [today().isoformat()])[0])
+                except ValueError as error:
+                    return self.reply(400, {"error": str(error)})
+                return self.reply(200, self.coach_training_loads(student, day))
             try:
                 offset = int(query.get("offset", ["0"])[0])
                 if not 0 <= offset <= 2_147_483_647:
@@ -631,6 +651,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/coach-notice": lambda values: self.send_coach_notice(row, values),
             "/api/student-record": self.save_student_record,
             "/api/body-weight": self.save_body_weight,
+            "/api/coach-training-loads": self.save_coach_training_loads,
             "/api/routine": self.save_routine,
             "/api/routine-templates": self.save_routine_template,
             "/api/training-schedule": self.save_training_schedule,
@@ -1372,24 +1393,27 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(200, self.student_record(account))
 
     def student_history(self, account, offset):
-        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight, all_sets, rating, repetitions
+        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight, all_sets, rating,
+                                    repetitions, repetitions_by_set, athlete_recorded
                              FROM exercise_loads
                              WHERE account=? ORDER BY training_date DESC, exercise LIMIT ? OFFSET ?""",
                           (account, HISTORY_PAGE_SIZE + 1, offset)).fetchall()
         return {
-            "loads": [{**dict(row), "weight": measurement(row["weight"]),
-                       "all_sets": None if row["all_sets"] is None else bool(row["all_sets"])}
+            "loads": [{**dict(row), "weight": measurement(row["weight"]), **load_details(row)}
                       for row in rows[:HISTORY_PAGE_SIZE]],
             "next": offset + HISTORY_PAGE_SIZE if len(rows) > HISTORY_PAGE_SIZE else None,
         }
 
     def training_loads(self, student, training_date=None):
         day = training_date or today().isoformat()
-        loads = db.execute("""SELECT exercise, training_date, weight, all_sets, rating, repetitions FROM exercise_loads
+        loads = db.execute("""SELECT exercise, training_date, weight, all_sets, rating,
+                                     repetitions, repetitions_by_set, athlete_recorded FROM exercise_loads
                              WHERE account=? AND training_date=?
                              UNION ALL
-                             SELECT exercise, training_date, weight, all_sets, rating, repetitions FROM (
-                                 SELECT exercise, training_date, weight, all_sets, rating, repetitions, ROW_NUMBER() OVER (
+                             SELECT exercise, training_date, weight, all_sets, rating, repetitions, repetitions_by_set,
+                                    athlete_recorded FROM (
+                                 SELECT exercise, training_date, weight, all_sets, rating, repetitions, repetitions_by_set,
+                                     athlete_recorded, ROW_NUMBER() OVER (
                                      PARTITION BY exercise ORDER BY training_date DESC
                                  ) AS rank_in_history
                                  FROM exercise_loads WHERE account=? AND training_date<?
@@ -1399,9 +1423,45 @@ class Handler(BaseHTTPRequestHandler):
         for row in loads:
             target = current if row["training_date"] == day else previous
             target[row["exercise"]] = {"date": row["training_date"], "kg": measurement(row["weight"]),
-                                       "all_sets": None if row["all_sets"] is None else bool(row["all_sets"]),
-                                       "rating": row["rating"], "repetitions": row["repetitions"]}
+                                       **load_details(row)}
         return {"date": day, "current": current, "previous": previous}
+
+    def coach_training_loads(self, student, training_date):
+        days = json.loads(student["profile"])["dias"]
+        return {**self.training_loads(student, training_date), "today": today().isoformat(),
+                "days": [{"weekday": day["w"], "title": day["t"],
+                          "exercises": [{"id": exercise_id, "name": entry[0], "note": entry[1]}
+                                        for exercise_id, entry in zip(exercise_ids(day), day["e"])]}
+                         for day in days]}
+
+    def save_coach_training_loads(self, data):
+        student = self.student_row(data.get("id"))
+        if not student:
+            return self.reply(404, {"error": "Atleta no encontrado."})
+        try:
+            training_date = coach_training_date(data.get("date"))
+        except ValueError as error:
+            return self.reply(400, {"error": str(error)})
+        weekday = data.get("weekday")
+        weights = data.get("weights")
+        if type(weekday) is not int or not isinstance(weights, dict) or not 1 <= len(weights) <= 30:
+            return self.reply(400, {"error": "Elige un día de rutina y añade al menos un peso."})
+        day = next((day for day in json.loads(student["profile"])["dias"] if day["w"] == weekday), None)
+        exercises = dict(zip(exercise_ids(day), day["e"])) if day else {}
+        if not weights.keys() <= exercises.keys():
+            return self.reply(409, {"error": "La rutina cambió. Vuelve a abrir el registro de pesos."})
+        try:
+            loads = {exercise: numeric_measurement(kg, 0, 10000) for exercise, kg in weights.items()}
+        except ValueError as error:
+            return self.reply(400, {"error": f"Carga en kg. {error}"})
+        with db.transaction():
+            for exercise, weight in loads.items():
+                db.execute("""INSERT INTO exercise_loads
+                              (account, exercise, training_date, name, weekday, weight, coach_weight, athlete_recorded)
+                              VALUES (?,?,?,?,?,?,?,0) ON CONFLICT (account, exercise, training_date)
+                              DO UPDATE SET weight=excluded.weight, coach_weight=excluded.coach_weight""",
+                           (student["id"], exercise, training_date, exercises[exercise][0], weekday, weight, weight))
+        return self.reply(200, self.coach_training_loads(student, training_date))
 
     def save_training_load(self, student, data):
         training_date = today().isoformat()
@@ -1422,8 +1482,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "Indica si hiciste todas las series y cómo te fue."})
             all_sets = int(all_sets)
         repetitions = data.get("repetitions")
-        if done and repetitions is not None and (type(repetitions) is not int or not 0 <= repetitions <= 99_999):
+        by_set, update_sets = None, "repetitions_by_set" in data
+        if done and update_sets:
+            values = data["repetitions_by_set"]
+            if (not isinstance(values, list) or len(values) != 3 or
+                    any(value is not None and (type(value) is not int or not 0 <= value <= 33_333) for value in values)):
+                return self.reply(400, {"error": "Introduce entre 0 y 33.333 repeticiones por serie."})
+            recorded = [value for value in values if value is not None]
+            repetitions = sum(recorded) if recorded else None
+            by_set = json.dumps(values) if recorded else None
+        elif done and repetitions is not None and (type(repetitions) is not int or not 0 <= repetitions <= 99_999):
             return self.reply(400, {"error": "Introduce un total de repeticiones entre 0 y 99.999."})
+        update_total = update_sets or "repetitions" in data
         try:
             kg = numeric_measurement(data.get("kg"), 0, 10000, optional=True) if done else None
         except ValueError as error:
@@ -1432,17 +1502,28 @@ class Handler(BaseHTTPRequestHandler):
         with db.transaction():
             if done:
                 db.execute("""INSERT INTO exercise_loads
-                              (account, exercise, training_date, name, weekday, weight, all_sets, rating, repetitions)
-                              VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (account, exercise, training_date)
-                              DO UPDATE SET name=excluded.name, weekday=excluded.weekday, weight=excluded.weight,
+                              (account, exercise, training_date, name, weekday, weight, all_sets, rating,
+                               repetitions, repetitions_by_set)
+                              VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT (account, exercise, training_date)
+                              DO UPDATE SET name=excluded.name, weekday=excluded.weekday, athlete_recorded=1,
+                                  weight=COALESCE(excluded.weight, exercise_loads.coach_weight),
                                   all_sets=COALESCE(excluded.all_sets, exercise_loads.all_sets),
                                   rating=COALESCE(excluded.rating, exercise_loads.rating),
-                                  repetitions=CASE WHEN ? THEN excluded.repetitions ELSE exercise_loads.repetitions END""",
+                                  repetitions=CASE WHEN ? THEN excluded.repetitions ELSE exercise_loads.repetitions END,
+                                  repetitions_by_set=CASE
+                                      WHEN ? THEN excluded.repetitions_by_set
+                                      WHEN ? AND COALESCE(excluded.repetitions,-1) != COALESCE(exercise_loads.repetitions,-1)
+                                          THEN NULL
+                                      ELSE exercise_loads.repetitions_by_set END""",
                            (student["id"], exercise, training_date, entry[0], day["w"], kg, all_sets, rating,
-                            repetitions, "repetitions" in data))
+                            repetitions, by_set, update_total, update_sets, update_total))
             else:
-                db.execute("DELETE FROM exercise_loads WHERE account=? AND exercise=? AND training_date=?",
-                           (student["id"], exercise, training_date))
+                key = (student["id"], exercise, training_date)
+                db.execute("""DELETE FROM exercise_loads WHERE account=? AND exercise=? AND training_date=?
+                              AND coach_weight IS NULL""", key)
+                db.execute("""UPDATE exercise_loads SET weight=coach_weight, athlete_recorded=0,
+                                  all_sets=NULL, rating=NULL, repetitions=NULL, repetitions_by_set=NULL
+                              WHERE account=? AND exercise=? AND training_date=? AND coach_weight IS NOT NULL""", key)
         return self.reply(200, self.training_loads(student, training_date))
 
     def save_student(self, data):

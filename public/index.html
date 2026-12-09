@@ -208,6 +208,14 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .desmarcar-carga{margin-top:.8rem}
 .opciones-carga{border:0;min-width:0;margin:.9rem 0;padding:0}
 .opciones-carga legend{font-weight:750;margin-bottom:.35rem}
+.repeticiones-series{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.dlg .repeticiones-series label{margin:0;font-size:.92rem}
+.dlg .repeticiones-series input{margin-top:.25rem;padding:.65rem .35rem;text-align:center}
+.dlg #repeticionesAnteriores{margin-top:.45rem}
+#formCargasEntrenador fieldset{border:0;min-width:0;margin:0;padding:0}
+#formCargasEntrenador .lista-registros label{margin:.3rem 0}
+#formCargasEntrenador .lista-registros input{max-width:11rem}
+#estadoCargasEntrenador{margin:.7rem 0}
 .respuestas-carga{display:flex;flex-wrap:wrap;gap:.45rem}
 .dlg .opcion-carga{position:relative;display:block;flex:1;margin:0;text-align:center}
 .dlg .opcion-carga input{position:absolute;width:1px;height:1px;margin:0;padding:0;opacity:0}
@@ -628,9 +636,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <label for="cargaActual">Peso utilizado hoy (kg)</label>
     <input id="cargaActual" inputmode="decimal" maxlength="20" aria-describedby="ayudaCarga">
     <p class="ayuda-editor" id="ayudaCarga">Puedes dejarlo en blanco si el ejercicio no lleva carga.</p>
-    <label for="repeticionesHechas">Repeticiones hechas en total</label>
-    <input id="repeticionesHechas" type="number" inputmode="numeric" min="0" max="99999" step="1" aria-describedby="ayudaRepeticiones">
-    <p class="ayuda-editor" id="ayudaRepeticiones">Suma las repeticiones de todas las series. Déjalo en blanco si el ejercicio es por tiempo.</p>
+    <fieldset class="opciones-carga" aria-describedby="ayudaRepeticiones">
+      <legend>Repeticiones</legend>
+      <div class="repeticiones-series" id="repeticionesSeries">
+        <label>Serie 1<input type="number" inputmode="numeric" min="0" max="33333" step="1"></label>
+        <label>Serie 2<input type="number" inputmode="numeric" min="0" max="33333" step="1"></label>
+        <label>Serie 3<input type="number" inputmode="numeric" min="0" max="33333" step="1"></label>
+      </div>
+      <p class="ayuda-editor" id="ayudaRepeticiones">Puedes dejar en blanco las series sin repeticiones anotadas.</p>
+      <p class="ayuda-editor" id="repeticionesAnteriores" hidden></p>
+    </fieldset>
     <fieldset class="opciones-carga">
       <legend>¿Hiciste todas las series?</legend>
       <div class="respuestas-carga">
@@ -895,6 +910,25 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       </fieldset>
       <button class="btn ghost" type="button" id="cerrarFicha">Cerrar</button>
     </div>
+  </dialog>
+  <dialog id="dialogoCargasEntrenador" class="dialogo-amplio" aria-labelledby="tituloCargasEntrenador">
+    <form class="dlg" id="formCargasEntrenador">
+      <h2 id="tituloCargasEntrenador">Registrar pesos</h2>
+      <p id="atletaCargasEntrenador"></p>
+      <fieldset id="camposCargasEntrenador">
+        <label for="fechaCargasEntrenador">Fecha del entrenamiento</label>
+        <input id="fechaCargasEntrenador" type="date" required>
+        <label for="diaCargasEntrenador">Día de la rutina</label>
+        <select id="diaCargasEntrenador" required></select>
+        <ul id="listaCargasEntrenador" class="lista-registros"></ul>
+        <p class="ayuda-editor" id="ayudaCargasEntrenador" hidden>Rellena solo los pesos que quieras guardar, en kg.</p>
+      </fieldset>
+      <p id="estadoCargasEntrenador" role="status"></p>
+      <div class="row">
+        <button class="btn" type="submit" id="guardarCargasEntrenador" disabled>Guardar pesos</button>
+        <button class="btn ghost" type="button" id="cerrarCargasEntrenador">Cerrar</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="dialogoHistorial" class="dialogo-amplio" aria-labelledby="tituloHistorial">
     <div class="dlg">
@@ -1370,6 +1404,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         botonEditor('Gestionar cuenta',function(){gestionarAtleta(alumno);}),
         botonEditor('Editar horario',function(){editarHorario(alumno);}),
         botonEditor('Editar rutina',function(){mostrarEditor(alumno);}),
+        botonEditor('Registrar pesos',function(){abrirCargasEntrenador(alumno);}),
         botonEditor('Historial de cargas',function(){verHistorial(alumno);})
       );
       ficha.append(acciones);
@@ -1772,6 +1807,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     return registro.all_sets===true?'Todas las series':registro.all_sets===false?'Series incompletas':'';
   }
   function textoRepeticiones(registro){
+    if(registro.repetitions_by_set){
+      return registro.repetitions_by_set.map(function(reps,index){
+        return reps==null?'':'Serie '+(index+1)+': '+reps;
+      }).filter(Boolean).join(' · ');
+    }
     if(registro.repetitions==null)return '';
     return registro.repetitions+(registro.repetitions===1?' repetición':' repeticiones');
   }
@@ -1860,6 +1900,102 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       renderAlumnos(alumno.id);
       $('avisoFicha').textContent='Peso semanal guardado.';
     });
+  });
+
+  var dialogoCargasEntrenador=$('dialogoCargasEntrenador');
+  var fechaCargas=$('fechaCargasEntrenador'),diaCargas=$('diaCargasEntrenador');
+  var camposCargas=$('camposCargasEntrenador'),estadoCargas=$('estadoCargasEntrenador');
+  var guardarPesos=$('guardarCargasEntrenador'),cerrarPesos=$('cerrarCargasEntrenador');
+  var registroEntrenador=null;
+
+  function abrirCargasEntrenador(alumno){
+    var registro={alumno:alumno,datos:null};
+    registroEntrenador=registro;
+    $('formCargasEntrenador').reset();
+    $('atletaCargasEntrenador').textContent=nombreAlumno(alumno);
+    diaCargas.replaceChildren(new Option('Elige un día de la rutina',''));
+    pintarCargasEntrenador();
+    dialogoCargasEntrenador.showModal();
+    cargarPesosEntrenador(registro,'');
+  }
+  function pintarCargasEntrenador(){
+    var datos=registroEntrenador.datos;
+    var dia=datos?.days.find(function(dia){return String(dia.weekday)===diaCargas.value;});
+    var lista=$('listaCargasEntrenador');
+    lista.replaceChildren();
+    $('ayudaCargasEntrenador').hidden=!dia;
+    guardarPesos.disabled=!dia;
+    if(!dia)return;
+    dia.exercises.forEach(function(ejercicio){
+      var fila=element('li'),previo=datos.previous[ejercicio.id],actual=datos.current[ejercicio.id];
+      var peso=actual?.kg!=null?String(actual.kg).replace('.',','):'';
+      var nombre=ejercicio.name+(ejercicio.note?' ('+ejercicio.note+')':'');
+      var campo=campoEditor(nombre+' · kg','input',peso,{inputMode:'decimal',maxLength:20});
+      campo.input.dataset.exercise=ejercicio.id;
+      campo.input.defaultValue=peso;
+      fila.append(campo.campo);
+      if(previo?.kg!=null)fila.append(element('span','Última vez: '+textoCarga(previo.kg)+' · '+fechaCorta(previo.date)));
+      lista.append(fila);
+    });
+  }
+  async function cargarPesosEntrenador(registro,fecha){
+    registro.datos=null;
+    pintarCargasEntrenador();
+    camposCargas.disabled=true;
+    estadoCargas.textContent='Cargando pesos…';
+    try{
+      var query=new URLSearchParams({id:registro.alumno.id});
+      if(fecha)query.set('date',fecha);
+      var datos=await api('coach-training-loads?'+query);
+      if(registroEntrenador!==registro||!dialogoCargasEntrenador.open)return;
+      registro.datos=datos;
+      fechaCargas.max=datos.today;
+      fechaCargas.value=datos.date;
+      var diaFecha=new Date(datos.date+'T12:00:00').getDay();
+      diaCargas.replaceChildren(new Option('Elige un día de la rutina',''),...datos.days.map(function(dia){
+        return new Option(semana[dia.weekday]+' · '+dia.title,dia.weekday);
+      }));
+      if(datos.days.some(function(dia){return dia.weekday===diaFecha;}))diaCargas.value=diaFecha;
+      pintarCargasEntrenador();
+      estadoCargas.textContent=datos.days.length?'':'Este atleta todavía no tiene una rutina asignada.';
+    }catch(error){
+      if(registroEntrenador===registro)estadoCargas.textContent=error.message;
+    }finally{
+      if(registroEntrenador===registro)camposCargas.disabled=false;
+    }
+  }
+  fechaCargas.onchange=function(){
+    if(fechaCargas.value&&fechaCargas.reportValidity())cargarPesosEntrenador(registroEntrenador,fechaCargas.value);
+    else{
+      registroEntrenador.datos=null;
+      pintarCargasEntrenador();
+    }
+  };
+  diaCargas.onchange=function(){pintarCargasEntrenador();estadoCargas.textContent='';};
+  cerrarPesos.onclick=function(){dialogoCargasEntrenador.close();};
+  dialogoCargasEntrenador.addEventListener('close',function(){registroEntrenador=null;});
+  dialogoCargasEntrenador.addEventListener('cancel',function(e){if(cerrarPesos.disabled)e.preventDefault();});
+  $('formCargasEntrenador').addEventListener('submit',async function(e){
+    e.preventDefault();
+    var registro=registroEntrenador;
+    if(!registro?.datos||guardarPesos.disabled||registro.datos.date!==fechaCargas.value)return;
+    var pesos=Object.fromEntries(Array.from($('listaCargasEntrenador').querySelectorAll('input'))
+      .filter(function(input){return input.value.trim()&&input.value!==input.defaultValue;})
+      .map(function(input){return [input.dataset.exercise,input.value.trim()];}));
+    if(!Object.keys(pesos).length){estadoCargas.textContent='Introduce un peso nuevo o modifica un peso guardado.';return;}
+    camposCargas.disabled=true;guardarPesos.disabled=true;cerrarPesos.disabled=true;
+    estadoCargas.textContent='Guardando pesos…';
+    try{
+      registro.datos=await api('coach-training-loads',{
+        id:registro.alumno.id,date:registro.datos.date,weekday:Number(diaCargas.value),weights:pesos
+      });
+      pintarCargasEntrenador();
+      estadoCargas.textContent='Pesos guardados para el '+fechaCorta(registro.datos.date)+'.';
+    }catch(error){
+      estadoCargas.textContent=error.message;
+    }finally{
+      camposCargas.disabled=false;guardarPesos.disabled=false;cerrarPesos.disabled=false;
+    }
   });
 
   function verHistorial(alumno){
@@ -2740,6 +2876,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   $('detenerAlarma').onclick=function(){apagarAlarma();descansoActual?.boton.focus();};
 
   var dialogoCarga=$('dialogoCarga'),cargasEntrenamiento=null,ejercicioActivo=null;
+  var camposRepeticiones=Array.from($('repeticionesSeries').querySelectorAll('input'));
   var guardandoCarga=false;
   $('verRutina').onclick=async function(){
     var boton=this,atleta=user;
@@ -2768,12 +2905,16 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
           valoracionesCarga[anterior.rating]?.texto].filter(Boolean).join(' · ')
       : 'Última vez: sin registro previo';
     $('cargaActual').value=actual?.kg!=null?String(actual.kg).replace('.',','):'';
-    $('repeticionesHechas').value=actual?.repetitions??'';
+    camposRepeticiones.forEach(function(campo,serie){campo.value=actual?.repetitions_by_set?.[serie]??'';});
+    var totalAnterior=actual?.repetitions!=null&&!actual.repetitions_by_set;
+    $('repeticionesAnteriores').hidden=!totalAnterior;
+    $('repeticionesAnteriores').textContent=totalAnterior?'Total guardado: '+textoRepeticiones(actual):'';
     var controles=$('formCarga').elements;
     controles.todasSeries.value=actual?.all_sets===true?'si':actual?.all_sets===false?'no':'';
     controles.valoracionEjercicio.value=actual?.rating||'';
-    $('guardarCarga').textContent=actual?'Guardar cambios':'Guardar ejercicio';
-    $('desmarcarCarga').hidden=!actual;
+    var registrado=actual&&actual.athlete_recorded!==false;
+    $('guardarCarga').textContent=registrado?'Guardar cambios':'Guardar ejercicio';
+    $('desmarcarCarga').hidden=!registrado;
     $('errorCarga').textContent='';
     dialogoCarga.showModal();
   }
@@ -2797,8 +2938,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         var controles=$('formCarga').elements;
         registro.all_sets=controles.todasSeries.value==='si';
         registro.rating=controles.valoracionEjercicio.value;
-        var repeticiones=$('repeticionesHechas');
-        registro.repetitions=repeticiones.value===''?null:repeticiones.valueAsNumber;
+        var repeticiones=camposRepeticiones.map(function(campo){return campo.value===''?null:campo.valueAsNumber;});
+        if(repeticiones.some(function(reps){return reps!==null;})||cargasEntrenamiento.current[ejercicio.id]?.repetitions_by_set){
+          registro.repetitions_by_set=repeticiones;
+        }
       }
       var datos=await api('training-load',registro);
       if(user!==atleta)return;
@@ -2857,7 +3000,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('lista').innerHTML=d.e.map(function(x,i){
       var id=idEjercicio(d,i);
       var hoy=cargasEntrenamiento.current[id],anterior=cargasEntrenamiento.previous[id];
-      var registrado=Boolean(hoy),ok=registrado&&hoy.all_sets!==false;
+      var registrado=Boolean(hoy)&&hoy.athlete_recorded!==false,ok=registrado&&hoy.all_sets!==false;
       if(ok)completados++;
       var series=hoy?textoSeries(hoy):'',valoracion=valoracionesCarga[hoy?.rating];
       var cargaAnterior=anterior?[textoCarga(anterior.kg),textoRepeticiones(anterior)].filter(Boolean).join(' · '):'sin registro previo';
