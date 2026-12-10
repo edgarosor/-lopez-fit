@@ -1,3 +1,44 @@
+const startupCache = 'lopez-fit-startup-v1';
+const appUrl = new URL(self.registration.scope);
+const loadingUrl = new URL('cargando.html', appUrl);
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const loading = await fetch(loadingUrl, { cache: 'reload', credentials: 'omit' });
+    if (!loading.ok || loading.headers.get('X-Lopez-Fit-Page') !== 'loading') {
+      throw new Error('La pantalla de arranque aún no está disponible.');
+    }
+    const cache = await caches.open(startupCache);
+    await cache.put(loadingUrl, loading);
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method === 'GET' && request.mode === 'navigate' && url.origin === appUrl.origin && url.pathname === appUrl.pathname) {
+    event.respondWith(openApp(request, url.searchParams.has('lf-listo')));
+  }
+});
+
+async function openApp(request, readyRetry) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), readyRetry ? 8000 : 1400);
+  try {
+    const response = await fetch(request, { cache: 'no-store', signal: controller.signal });
+    if (response.ok && response.headers.get('X-Lopez-Fit-Page') === 'app') return response;
+  } catch {}
+  finally { clearTimeout(timeout); }
+
+  const cache = await caches.open(startupCache);
+  return await cache.match(loadingUrl) || Response.error();
+}
+
 self.addEventListener('push', event => {
   let payload = {};
   try { payload = event.data?.json() || {}; } catch {}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#c40e24">
+  <meta name="lopez-fit-destination" content="./">
+  <title>Iniciando López Fit</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#c40e24;color:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(1rem,6vw,3rem);background:radial-gradient(ellipse at 38% 25%,#e62538,#ba0e22 68%,#980d1c)}
+    main{text-align:center;width:min(100%,24rem)}
+    .marca{display:grid;place-items:center;margin:0 auto 1.15rem;width:86px;height:86px;border:1px solid #ffffff73;background:#ffffff1a;border-radius:22px;box-shadow:0 12px 30px #74061742}
+    .marca svg{width:53px;height:53px;color:#fff}
+    h1{font-size:clamp(2rem,10vw,3.55rem);line-height:1;margin:0;letter-spacing:-.05em;font-weight:850}
+    p{margin:1rem 0 0;line-height:1.55;font-size:1rem}
+    .puntos{display:flex;justify-content:center;gap:.45rem;margin-top:1.35rem}
+    .puntos i{width:.48rem;height:.48rem;border-radius:50%;background:#fff;animation:latir 1.25s infinite ease both}
+    .puntos i:nth-child(2){animation-delay:.15s}.puntos i:nth-child(3){animation-delay:.3s}
+    @keyframes latir{0%,100%{opacity:.42;transform:translateY(0)}45%{opacity:1;transform:translateY(-.24rem)}}
+    @media(prefers-reduced-motion:reduce){.puntos i{animation:none}}
+    button,a{display:inline-block;margin-top:1.15rem;min-height:44px;padding:.65rem 1rem;border:1px solid #fff9;border-radius:9px;background:#ffffff18;color:#fff;font:inherit;font-weight:750;cursor:pointer;text-decoration:none}
+    button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="marca" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" transform="rotate(-28)"><path d="M3 13v6m4-8v10m4-12v14m10-14v14m4-12v10m4-8v6M11 16h10"/></svg></div>
+    <h1>López Fit</h1>
+    <p id="estadoArranque" role="status">Iniciando la app…</p>
+    <div class="puntos" id="puntosArranque" aria-hidden="true"><i></i><i></i><i></i></div>
+    <button id="reintentarArranque" type="button" hidden>Reintentar</button>
+    <noscript><p>Activa JavaScript o vuelve a intentar abrir López Fit.</p><a href="./">Abrir López Fit</a></noscript>
+  </main>
+  <script>
+    (() => {
+      const state = document.getElementById('estadoArranque');
+      const retry = document.getElementById('reintentarArranque');
+      const dots = document.getElementById('puntosArranque');
+      let run = 0;
+
+      function stop(message) {
+        state.textContent = message;
+        dots.hidden = true;
+        retry.hidden = false;
+      }
+
+      async function waitForApp() {
+        const current = ++run;
+        if (navigator.onLine === false) return stop('Sin conexión. Vuelve a intentarlo cuando tengas Internet.');
+        state.textContent = 'Iniciando la app…';
+        dots.hidden = false;
+        retry.hidden = true;
+        const end = Date.now() + 90000;
+
+        while (current === run && Date.now() < end) {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 8000);
+          try {
+            const health = await fetch('./api/health', { cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } });
+            if (health.ok && health.headers.get('content-type')?.includes('application/json') && (await health.json()).ready === true) {
+              if (current !== run) return;
+              const next = new URL(document.querySelector('meta[name="lopez-fit-destination"]').content, location.href);
+              if (next.origin === location.origin && next.pathname === location.pathname) next.search = location.search;
+              next.searchParams.set('lf-listo', '1');
+              location.replace(next);
+              return;
+            }
+          } catch {}
+          finally { clearTimeout(timeout); }
+          await new Promise(resolve => setTimeout(resolve, 2200));
+        }
+        if (current === run) stop('La app está tardando en iniciar. Puedes volver a intentarlo.');
+      }
+
+      retry.addEventListener('click', waitForApp);
+      window.addEventListener('offline', () => { ++run; stop('Sin conexión. Vuelve a intentarlo cuando tengas Internet.'); });
+      window.addEventListener('online', waitForApp);
+      waitForApp();
+    })();
+  </script>
+</body>
+</html>

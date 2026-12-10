@@ -609,6 +609,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path == "/api/health":
+            return self.reply(200, {"ready": True})
         if path == "/api/session":
             row, _ = self.account()
             return self.reply(200, self.session_info(row) if row else None)
@@ -714,6 +716,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, self.student_history(account, offset, exercise))
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
+            "/cargando.html": ("cargando.html", "text/html; charset=utf-8"),
             "/coach.css": ("coach.css", "text/css; charset=utf-8"),
             "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
             "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
@@ -728,6 +731,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-cache")
+        if path in {"/", "/cargando.html"}:
+            self.send_header("X-Lopez-Fit-Page", "app" if path == "/" else "loading")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)

@@ -1427,6 +1427,14 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
   var dlg=$('login'),zona=$('zona'),user=null,day=0,perfil=null,alumnos=[],usuarioEntrenador='';
   var idEntrenador='',rolEntrenador='',entrenadores=[];
+  var registroAplicacion='serviceWorker' in navigator
+    ?navigator.serviceWorker.register('./sw.js').catch(function(){return null;})
+    :Promise.resolve(null);
+  var urlAplicacion=new URL(location.href);
+  if(urlAplicacion.searchParams.has('lf-listo')){
+    urlAplicacion.searchParams.delete('lf-listo');
+    history.replaceState(history.state,'',urlAplicacion);
+  }
   async function api(path,body){
     var options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
     if(path==='notifications/rest'||path==='notifications/cancel-rest')options.keepalive=true;
@@ -3418,7 +3426,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     var id=sesion.id;
     estadoNotificaciones(user?'Puedes recibir avisos de entreno y del temporizador.':'Puedes recibir avisos del administrador.',false);
     try{
-      await navigator.serviceWorker.register('./sw.js');
+      if(!await registroAplicacion)throw new Error('No se pudieron cargar los avisos.');
       var registro=await navigator.serviceWorker.ready;
       if(cuentaPush()!==id)return;
       registroPush=registro;
