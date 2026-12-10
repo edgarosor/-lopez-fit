@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 from cryptography.fernet import Fernet
 from PIL import Image, ImageOps
 
-from athlete_stats import attendance_summary, training_stats, weekday, workout_progress
+from athlete_stats import attendance_summary, exercise_name_key, training_stats, weekday, workout_progress
 
 ROOT = Path(__file__).resolve().parent
 DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -708,7 +708,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError
             except ValueError:
                 return self.reply(400, {"error": "Página de historial inválida."})
-            return self.reply(200, self.student_history(account, offset))
+            exercise = query.get("exercise", [""])[0]
+            if len(exercise) > 160 or "\x00" in exercise:
+                return self.reply(400, {"error": "Selecciona un ejercicio válido."})
+            return self.reply(200, self.student_history(account, offset, exercise))
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/coach.css": ("coach.css", "text/css; charset=utf-8"),
@@ -1669,17 +1672,46 @@ class Handler(BaseHTTPRequestHandler):
                        (account, monday.isoformat(), kg))
         return self.reply(200, self.student_record(account))
 
-    def student_history(self, account, offset):
-        rows = db.execute("""SELECT exercise, training_date, name, weekday, weight, all_sets, rating,
+    def student_history(self, account, offset, exercise=""):
+        groups = defaultdict(list)
+        if exercise or offset == 0:
+            names = db.execute("SELECT DISTINCT name FROM exercise_loads WHERE account=? ORDER BY name", (account,))
+            for row in names:
+                groups[exercise_name_key(row["name"])].append(row["name"])
+
+        result = {"loads": [], "next": None}
+        if not exercise and offset == 0:
+            result["exercises"] = sorted((names[0] for names in groups.values()), key=exercise_name_key)
+
+        where, values = "account=?", (account,)
+        if exercise:
+            matches = groups.get(exercise_name_key(exercise))
+            if not matches:
+                return {**result, "progress": None}
+            where += f" AND name IN ({','.join('?' for _ in matches)})"
+            values += tuple(matches)
+            if offset == 0:
+                result["progress"] = self.exercise_history_progress(where, values)
+
+        rows = db.execute(f"""SELECT exercise, training_date, name, weekday, weight, all_sets, rating,
                                     repetitions, repetitions_by_set, athlete_recorded
                              FROM exercise_loads
-                             WHERE account=? ORDER BY training_date DESC, exercise LIMIT ? OFFSET ?""",
-                          (account, HISTORY_PAGE_SIZE + 1, offset)).fetchall()
-        return {
-            "loads": [{**dict(row), "weight": measurement(row["weight"]), **load_details(row)}
-                      for row in rows[:HISTORY_PAGE_SIZE]],
-            "next": offset + HISTORY_PAGE_SIZE if len(rows) > HISTORY_PAGE_SIZE else None,
-        }
+                             WHERE {where} ORDER BY training_date DESC, exercise LIMIT ? OFFSET ?""",
+                          (*values, HISTORY_PAGE_SIZE + 1, offset)).fetchall()
+        result["loads"] = [{**dict(row), "weight": measurement(row["weight"]), **load_details(row)}
+                           for row in rows[:HISTORY_PAGE_SIZE]]
+        result["next"] = offset + HISTORY_PAGE_SIZE if len(rows) > HISTORY_PAGE_SIZE else None
+        return result
+
+    def exercise_history_progress(self, where, values):
+        base = f"""SELECT training_date, MAX(weight) AS weight FROM exercise_loads
+                   WHERE {where} AND weight IS NOT NULL GROUP BY training_date"""
+        latest = db.execute(base + " ORDER BY training_date DESC LIMIT 8", values).fetchall()
+        if not latest:
+            return None
+        first = db.execute(base + " ORDER BY training_date LIMIT 1", values).fetchone()
+        return {"first": {"date": first["training_date"], "kg": measurement(first["weight"])},
+                "recent": [{"date": row["training_date"], "kg": measurement(row["weight"])} for row in reversed(latest)]}
 
     def training_loads(self, student, training_date=None):
         day = training_date or today().isoformat()

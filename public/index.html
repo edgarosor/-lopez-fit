@@ -1056,6 +1056,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div class="dlg">
       <h2 id="tituloHistorial">Historial de cargas</h2>
       <p id="nombreHistorial"></p>
+      <div id="filtroHistorial" hidden>
+        <label for="ejercicioHistorial">Ejercicio</label>
+        <select id="ejercicioHistorial"><option value="">Todos los ejercicios</option></select>
+      </div>
+      <div class="historial-progreso" id="progresoHistorial" hidden></div>
       <p class="err" id="estadoHistorial" role="status"></p>
       <ul id="listaHistorial" class="lista-registros"></ul>
       <div class="row">
@@ -1873,9 +1878,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   function asistenciaPanel(asistencia){return asistencia==null?'—':asistencia+' %';}
   function ultimoPesoPanel(alumno,datos){return alumno.weekly_weight??datos.weights?.at(-1)?.kg??null;}
 
-  function graficoTarjeta(pesos){
+  function graficoTarjeta(pesos,titulo='Evolución del peso'){
     var figura=element('figure');figura.className='coach-grafico';
-    var texto=pesos.length>1?'Evolución del peso':pesos.length?'Primer pesaje registrado':'Sin historial de peso';
+    var texto=pesos.length>1?titulo:pesos.length?'Primer pesaje registrado':'Sin historial de peso';
     figura.append(element('figcaption',texto));
     if(pesos.length<2)return figura;
     var cifras=pesos.map(function(peso){return peso.kg;});
@@ -1924,7 +1929,6 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     var metricas=element('dl');metricas.className='coach-atleta-metricas';
     var peso=ultimoPesoPanel(alumno,datos);
     [['Último peso',peso==null?'—':textoCarga(peso)],
-      ['Cargas',volumenPanel(datos.weekly_volume),'Peso por repeticiones registradas esta semana.'],
       ['Asistencia',asistenciaPanel(datos.attendance),'Días programados con registro durante los últimos 30 días.']].forEach(function([titulo,valor,ayuda]){
         var celda=element('div');celda.append(element('dt',titulo),element('dd',valor));metricas.append(celda);
         if(ayuda)celda.title=ayuda;
@@ -2470,7 +2474,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     return {campo:campo,input:input};
   }
   var fichaAlumno=$('dialogoFicha'),historialAlumno=$('dialogoHistorial');
-  var fichaActiva=null,historialActivo=null,datosFicha=null,siguienteHistorial=null;
+  var fichaActiva=null,historialActivo=null,datosFicha=null;
   var formatoKg=new Intl.NumberFormat('es-ES',{maximumFractionDigits:2});
 
   function nombreAlumno(alumno){return alumno.full_name||alumno.profile.corto;}
@@ -2689,20 +2693,58 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   });
 
   function verHistorial(alumno){
-    historialActivo=alumno;siguienteHistorial=0;
+    historialActivo={id:alumno.id,siguiente:0,solicitud:0};
     $('nombreHistorial').textContent=nombreAlumno(alumno);
-    $('listaHistorial').replaceChildren();
-    $('masHistorial').hidden=true;$('masHistorial').textContent='Cargar más';
+    $('ejercicioHistorial').replaceChildren(new Option('Todos los ejercicios',''));
+    $('filtroHistorial').hidden=true;
     historialAlumno.showModal();
+    reiniciarHistorial();
+  }
+  function reiniciarHistorial(){
+    if(!historialActivo)return;
+    historialActivo.siguiente=0;
+    $('listaHistorial').replaceChildren();
+    $('progresoHistorial').replaceChildren();
+    $('progresoHistorial').hidden=true;
+    $('masHistorial').hidden=true;
     cargarHistorial();
   }
+  function mostrarProgresoHistorial(progreso){
+    var resumen=$('progresoHistorial');
+    resumen.replaceChildren();
+    resumen.hidden=!progreso;
+    if(!progreso)return;
+    var primero=progreso.first,ultimo=progreso.recent.at(-1),metricas=element('dl');
+    var celdas=[['Primer peso',textoCarga(primero.kg),fechaCorta(primero.date)]];
+    if(primero.date!==ultimo.date){
+      celdas.push(['Último peso',textoCarga(ultimo.kg),fechaCorta(ultimo.date)],['Cambio desde el inicio',deltaPeso(ultimo.kg-primero.kg)]);
+    }
+    celdas.forEach(function([nombre,peso,fecha]){
+      var celda=element('div');celda.append(element('dt',nombre),element('dd',peso));
+      if(fecha)celda.append(element('small',fecha));
+      metricas.append(celda);
+    });
+    resumen.append(metricas);
+    if(progreso.recent.length>1)resumen.append(graficoTarjeta(progreso.recent,'Evolución de la carga · mayor peso por fecha'));
+  }
   async function cargarHistorial(){
-    var alumno=historialActivo,offset=siguienteHistorial;
+    var historial=historialActivo;
+    if(!historial||historial.siguiente===null)return;
+    var offset=historial.siguiente,solicitud=++historial.solicitud,ejercicio=$('ejercicioHistorial').value;
+    function esActual(){return historialAlumno.open&&historialActivo===historial&&historial.solicitud===solicitud;}
+    var query=new URLSearchParams({id:historial.id,offset:offset});
+    if(ejercicio)query.set('exercise',ejercicio);
     $('estadoHistorial').textContent='Cargando historial…';
     $('masHistorial').disabled=true;
     try{
-      var datos=await api('student-history?id='+encodeURIComponent(alumno.id)+'&offset='+offset);
-      if(!historialAlumno.open||historialActivo!==alumno)return;
+      var datos=await api('student-history?'+query);
+      if(!esActual())return;
+      if(datos.exercises){
+        $('ejercicioHistorial').replaceChildren(new Option('Todos los ejercicios',''),...datos.exercises
+          .sort(function(a,b){return a.localeCompare(b,'es');}).map(function(nombre){return new Option(nombre,nombre);}));
+        $('filtroHistorial').hidden=!datos.exercises.length;
+      }
+      if(ejercicio&&offset===0)mostrarProgresoHistorial(datos.progress);
       $('estadoHistorial').textContent=offset===0&&!datos.loads.length?'Aún no hay ejercicios registrados.':'';
       datos.loads.forEach(function(registro){
         var linea=element('li');
@@ -2718,22 +2760,25 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
         }
         $('listaHistorial').append(linea);
       });
-      siguienteHistorial=datos.next;
+      historial.siguiente=datos.next;
       $('masHistorial').textContent='Cargar más';
       $('masHistorial').hidden=datos.next===null;
     }catch(error){
-      if(historialActivo!==alumno)return;
+      if(!esActual())return;
       $('estadoHistorial').textContent=error.message;
       $('masHistorial').textContent='Reintentar';$('masHistorial').hidden=false;
     }finally{
-      if(historialActivo===alumno)$('masHistorial').disabled=false;
+      if(esActual())$('masHistorial').disabled=false;
     }
   }
   $('masHistorial').onclick=cargarHistorial;
+  $('ejercicioHistorial').onchange=reiniciarHistorial;
   $('cerrarHistorial').onclick=function(){historialAlumno.close();};
   historialAlumno.addEventListener('close',function(){
+    if(historialAlumno.open)return;
     historialActivo=null;
     $('listaHistorial').replaceChildren();
+    $('progresoHistorial').replaceChildren();
   });
   var euros=new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'});
   function importePago(centimos){return euros.format(centimos/100);}

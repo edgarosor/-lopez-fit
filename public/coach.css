@@ -113,7 +113,7 @@
 .coach-atleta-estados .coach-en-regla{background:#e4f6eb;color:#166440}
 .coach-atleta-estados .coach-inactivo{background:#eaf0f6;color:#40516b}
 .coach-atleta-estados svg{width:.8rem;height:.8rem}
-.coach-atleta-metricas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.34rem;margin:0;padding:.6rem 0;border-block:1px solid #edf0f5;font-variant-numeric:tabular-nums}
+.coach-atleta-metricas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.34rem;margin:0;padding:.6rem 0;border-block:1px solid #edf0f5;font-variant-numeric:tabular-nums}
 .coach-atleta-metricas>div{min-width:0}
 .coach-atleta-metricas dt{color:var(--coach-muted);font-size:.67rem;font-weight:700;line-height:1.15}
 .coach-atleta-metricas dd{margin:.18rem 0 0;color:var(--coach-tinta);font-size:.81rem;font-weight:850;line-height:1.24;overflow-wrap:anywhere}
@@ -122,6 +122,13 @@
 .coach-grafico .trazo{fill:none;stroke:#d32f2f;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .coach-grafico .relleno{fill:#fff0f0}
 .coach-grafico .guia{stroke:#f2e7e7;vector-effect:non-scaling-stroke}
+.historial-progreso{margin:.75rem 0 .35rem;padding:.7rem .8rem;border:1px solid #ecdce0;border-radius:10px;background:#fff8f8}
+.historial-progreso dl{display:flex;flex-wrap:wrap;gap:.55rem .9rem;margin:0;font-variant-numeric:tabular-nums}
+.historial-progreso dl>div{flex:1 1 5rem}
+.historial-progreso dt,.historial-progreso small{color:#526075;font-size:.73rem;line-height:1.3}
+.historial-progreso dd{color:#1e293b;font-size:.94rem;font-weight:800;margin:0}
+.historial-progreso .coach-grafico{color:#526075;margin-top:.25rem}
+.historial-progreso .coach-grafico svg{height:44px}
 .coach-atleta-acciones{display:flex;align-items:center;gap:.28rem;flex-wrap:wrap;padding:.55rem .8rem .35rem;border-top:1px solid #edf0f5}
 #entrenador .coach-atleta-acciones .btn,#entrenador .coach-atleta-mas .btn{min-height:36px;border:1px solid #dce4ef;border-radius:7px;background:#fff;color:#344963;font-size:.69rem;font-weight:750;line-height:1.15;padding:.42rem .5rem;margin:0;text-align:center}
 #entrenador .coach-atleta-acciones .btn:hover,#entrenador .coach-atleta-mas .btn:hover{border-color:#d7797d;color:var(--coach-rojo-hover)}

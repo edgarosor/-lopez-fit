@@ -7,6 +7,10 @@ def weekday(day):
     return day.isoweekday() % 7
 
 
+def exercise_name_key(name):
+    return " ".join(name.casefold().split())
+
+
 def workout_progress(entries, routine):
     routine_days = {entry["weekday"] for entry in entries}
     planned = set().union(*(routine[day]["exercises"] for day in routine_days if day in routine))
@@ -24,7 +28,7 @@ def strength_progress(loads, start):
         if not row["weight"] or row["training_date"] < start:
             continue
         name, day = row["name"], row["training_date"]
-        exercise = " ".join(name.casefold().split())
+        exercise = exercise_name_key(name)
         weight = row["weight"] / 100
         values = {"weight": weight}
         if row["repetitions_by_set"]:
