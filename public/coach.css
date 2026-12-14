@@ -129,20 +129,8 @@
 .historial-progreso dd{color:#1e293b;font-size:.94rem;font-weight:800;margin:0}
 .historial-progreso .coach-grafico{color:#526075;margin-top:.25rem}
 .historial-progreso .coach-grafico svg{height:44px}
-.coach-atleta-acciones{display:flex;align-items:center;gap:.28rem;flex-wrap:wrap;padding:.55rem .8rem .35rem;border-top:1px solid #edf0f5}
-#entrenador .coach-atleta-acciones .btn,#entrenador .coach-atleta-mas .btn{min-height:36px;border:1px solid #dce4ef;border-radius:7px;background:#fff;color:#344963;font-size:.69rem;font-weight:750;line-height:1.15;padding:.42rem .5rem;margin:0;text-align:center}
-#entrenador .coach-atleta-acciones .btn:hover,#entrenador .coach-atleta-mas .btn:hover{border-color:#d7797d;color:var(--coach-rojo-hover)}
-#entrenador .coach-atleta-acciones .coach-primario{background:var(--coach-rojo);border-color:var(--coach-rojo);color:#fff}
-#entrenador .coach-atleta-acciones .coach-primario:hover{background:var(--coach-rojo-hover);color:#fff}
-.coach-atleta-mas{padding:0 .8rem .52rem;font-size:.82rem}
-.coach-atleta-mas>summary{min-height:36px;width:fit-content;display:flex;align-items:center;gap:.2rem;padding:.37rem .3rem;list-style:none;color:#40516b;cursor:pointer;font-size:.73rem;font-weight:800}
-.coach-atleta-mas>summary::-webkit-details-marker{display:none}
-.coach-atleta-mas>summary svg{width:.9rem;height:.9rem;transform:rotate(90deg)}
-.coach-atleta-mas[open]>summary svg{transform:rotate(-90deg)}
-.coach-atleta-mas p{margin:.28rem 0;color:var(--coach-muted);font-size:.8rem;overflow-wrap:anywhere}
-.coach-atleta-mas details{margin:.42rem 0}
-.coach-atleta-mas details summary{color:#46556b;cursor:pointer}
-.coach-atleta .insignia-impago{width:fit-content;background:#ffeced;color:#961a29;padding:.25rem .4rem;border-radius:6px}
+.coach-atleta-pie{padding:.68rem .92rem .83rem;border-top:1px solid #edf0f5}
+#entrenador .coach-atleta-pie .btn{width:100%;min-height:44px}
 .coach-tabla{overflow:auto;background:white;border:1px solid var(--coach-linea);border-radius:12px;box-shadow:var(--coach-sombra)}
 .coach-tabla table{width:100%;border-collapse:collapse;font-size:.82rem}
 .coach-tabla th,.coach-tabla td{text-align:left;padding:.64rem .75rem;border-bottom:1px solid #edf0f5;min-width:6.5rem;font-variant-numeric:tabular-nums}
@@ -180,5 +168,4 @@
   .coach-fecha{padding:.26rem .44rem;font-size:.72rem}
   .coach-topbar .coach-ajustes,.coach-topbar .coach-ruta{display:none}
   .coach-filtros button{font-size:.72rem;padding:.32rem .56rem}
-  #entrenador .coach-atleta-acciones .btn,#entrenador .coach-atleta-mas .btn,.coach-atleta-mas>summary{min-height:42px}
 }
