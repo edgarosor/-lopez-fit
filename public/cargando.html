@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#c40e24">
   <meta name="lopez-fit-destination" content="./">
   <title>Iniciando López Fit</title>
@@ -10,6 +10,7 @@
     :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#c40e24;color:#fff}
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(1rem,6vw,3rem);background:radial-gradient(ellipse at 38% 25%,#e62538,#ba0e22 68%,#980d1c)}
+    @media(any-pointer:coarse){html,body{touch-action:manipulation;touch-action:pan-x pan-y}}
     main{text-align:center;width:min(100%,24rem)}
     .marca{display:grid;place-items:center;margin:0 auto 1.15rem;width:86px;height:86px;border:1px solid #ffffff73;background:#ffffff1a;border-radius:22px;box-shadow:0 12px 30px #74061742}
     .marca svg{width:53px;height:53px;color:#fff}
@@ -36,6 +37,11 @@
   </main>
   <script>
     (() => {
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+        for (const gesture of ['gesturestart', 'gesturechange']) {
+          document.addEventListener(gesture, event => event.preventDefault(), { passive: false });
+        }
+      }
       const state = document.getElementById('estadoArranque');
       const retry = document.getElementById('reintentarArranque');
       const dots = document.getElementById('puntosArranque');

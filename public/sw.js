@@ -1,4 +1,4 @@
-const startupCache = 'lopez-fit-startup-v1';
+const startupCache = 'lopez-fit-startup-v2';
 const appUrl = new URL(self.registration.scope);
 const loadingUrl = new URL('cargando.html', appUrl);
 
@@ -15,7 +15,7 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(Promise.all([caches.delete('lopez-fit-startup-v1'), self.clients.claim()]));
 });
 
 self.addEventListener('fetch', event => {

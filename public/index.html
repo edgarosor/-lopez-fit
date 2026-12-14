@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>López Fit</title>
 <meta name="apple-mobile-web-app-title" content="López Fit">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,6 +18,11 @@
   box-sizing:border-box; padding-bottom:env(safe-area-inset-bottom,0px);
 }
 html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + var(--hh));scroll-behavior:smooth}
+@media(any-pointer:coarse){
+  html,body,.zona,dialog{touch-action:manipulation;touch-action:pan-x pan-y}
+  /* iOS amplía los campos al enfocarlos si su fuente baja de 16 px. */
+  input,select,textarea{font-size:max(16px,1em)!important}
+}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Archivo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:1.0625rem;line-height:1.55}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#fff;z-index:30}
@@ -1391,6 +1396,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   var agente=navigator.userAgent;
   var esMac=/Macintosh/.test(agente);
   var esIOS=/iPhone|iPad|iPod/.test(agente)||(esMac&&navigator.maxTouchPoints>1);
+  if(esIOS){
+    ['gesturestart','gesturechange'].forEach(function(gesto){
+      document.addEventListener(gesto,function(event){event.preventDefault();},{passive:false});
+    });
+  }
   var esSafariMac=esMac&&!esIOS&&/Version\/.*Safari\//.test(agente);
   $('instalacionIOS').hidden=!esIOS;
   $('instalacionMac').hidden=!esSafariMac;
